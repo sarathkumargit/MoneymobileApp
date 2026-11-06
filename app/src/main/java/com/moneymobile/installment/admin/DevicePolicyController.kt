@@ -72,13 +72,31 @@ class DevicePolicyController(private val context: Context) {
      */
     fun blockTamperPaths() {
         if (!isDeviceOwner) return
+        // v1.10.5 — Google Play fully open, APK sideloading allowed, side doors closed:
+        //  - BLOCKED: guest / second users (no lock there).
+        //  - ALLOWED: Google accounts (sign in / add / remove), Play Store installs/uninstalls,
+        //    AND APK sideloading from outside the Play Store (e.g. via Chrome download).
+        //    Gmail creation works via Chrome (accounts.google.com) and Play Store sign-in
+        //    (both use a web flow Google does not restrict on managed devices).
         listOf(
             UserManager.DISALLOW_ADD_USER,
-            UserManager.DISALLOW_USER_SWITCH,
-            UserManager.DISALLOW_INSTALL_UNKNOWN_SOURCES
+            UserManager.DISALLOW_USER_SWITCH
         ).forEach { r ->
             try { dpm.addUserRestriction(adminComponent, r) } catch (e: Exception) { Log.w("DPC", "restrict $r: ${e.message}") }
         }
+        listOf(
+            UserManager.DISALLOW_INSTALL_APPS,
+            UserManager.DISALLOW_UNINSTALL_APPS,
+            UserManager.DISALLOW_MODIFY_ACCOUNTS
+        ).forEach { r ->
+            try { dpm.clearUserRestriction(adminComponent, r) } catch (e: Exception) { Log.w("DPC", "unrestrict $r: ${e.message}") }
+        }
+        // Make sure the Play Store and Google services are never hidden or suspended.
+        val google = arrayOf("com.android.vending", "com.google.android.gms", "com.google.android.gsf")
+        google.forEach { pkg ->
+            try { dpm.setApplicationHidden(adminComponent, pkg, false) } catch (e: Exception) { }
+        }
+        try { dpm.setPackagesSuspended(adminComponent, google, false) } catch (e: Exception) { }
         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
             try { dpm.setUserControlDisabledPackages(adminComponent, listOf(context.packageName)) }
             catch (e: Exception) { Log.w("DPC", "user-control lock: ${e.message}") }
@@ -504,7 +522,8 @@ class DevicePolicyController(private val context: Context) {
             UserManager.DISALLOW_DEBUGGING_FEATURES,
             UserManager.DISALLOW_ADD_USER,
             UserManager.DISALLOW_USER_SWITCH,
-            UserManager.DISALLOW_INSTALL_UNKNOWN_SOURCES
+            // DISALLOW_INSTALL_UNKNOWN_SOURCES intentionally removed (v1.10.5) — APK
+            // sideloading is now allowed, so this restriction is never set and need not be cleared.
         ).forEach { r ->
             try { dpm.clearUserRestriction(adminComponent, r) } catch (e: Exception) { Log.w("DPC", "clear $r: ${e.message}") }
         }
@@ -539,16 +558,13 @@ class DevicePolicyController(private val context: Context) {
     }
 
     /**
-     * Online app update: briefly lift "no installs from unknown sources" while MoneyMobile installs its
-     * own update, then put it back. It is also put back on every service start (blockTamperPaths), so
-     * even if the phone dies mid-install the restriction returns on the next start.
+     * v1.10.5: APK sideloading is now permanently allowed (DISALLOW_INSTALL_UNKNOWN_SOURCES is no
+     * longer set), so this function is a no-op. It is kept so AppUpdater call sites compile without
+     * change. If sideloading is ever re-restricted in future, re-enable the body below.
      */
-    fun allowSelfUpdateInstall(allow: Boolean) {
-        if (!isDeviceOwner) return
-        try {
-            if (allow) dpm.clearUserRestriction(adminComponent, UserManager.DISALLOW_INSTALL_UNKNOWN_SOURCES)
-            else dpm.addUserRestriction(adminComponent, UserManager.DISALLOW_INSTALL_UNKNOWN_SOURCES)
-        } catch (e: Exception) { Log.w("DPC", "self-update restriction ($allow): ${e.message}") }
+    fun allowSelfUpdateInstall(@Suppress("UNUSED_PARAMETER") allow: Boolean) {
+        // No-op: DISALLOW_INSTALL_UNKNOWN_SOURCES is intentionally not set (v1.10.5).
+        // AppUpdater still calls this before/after self-update; it is safe to leave the calls in place.
     }
 
     /**

@@ -160,6 +160,13 @@ object AppPreferences {
     fun setLastKnownIccid(context: Context, iccid: String) =
         getPrefs(context).edit().putString("last_sim_iccid", iccid).apply()
 
+    /** When the SIM(s) were first registered (0 = before this was tracked). Opens a short settle window. */
+    fun getSimRegisteredAt(context: Context): Long =
+        getPrefs(context).getLong("sim_registered_at", 0L)
+
+    fun setSimRegisteredAt(context: Context, at: Long) =
+        getPrefs(context).edit().putLong("sim_registered_at", at).apply()
+
     /** The SIM state already reported to the shop (so one removal/swap = one alert, not a loop). */
     fun getSimAlertState(context: Context): String? =
         getPrefs(context).getString("sim_alert_state", null)

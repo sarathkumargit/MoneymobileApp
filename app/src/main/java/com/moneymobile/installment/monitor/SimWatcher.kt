@@ -30,6 +30,8 @@ import com.moneymobile.installment.util.DeviceInfoCollector
 object SimWatcher {
     private const val TAG = "SimWatcher"
     private const val SEP = "|"
+    /** After the first SIM is registered, keep re-reading the set for this long (no alerts meanwhile). */
+    private const val SETTLE_MS = 10 * 60 * 1000L
 
     /** What is in the phone right now. unsure = a slot is still starting up / PIN-locked: don't judge yet. */
     private class Snapshot(val present: Set<String>, val unsure: Boolean)
@@ -58,12 +60,28 @@ object SimWatcher {
         val snap = snapshot(context, tm)
 
         val registered = registeredSims(context)
-        if (registered.isEmpty()) {
-            // First look since registration: remember every SIM that is in the phone now.
-            if (!snap.unsure && snap.present.isNotEmpty()) {
-                AppPreferences.setLastKnownIccid(context, snap.present.sorted().joinToString(SEP))
+        val now = System.currentTimeMillis()
+        val regAt = AppPreferences.getSimRegisteredAt(context)
+        val settling = registered.isNotEmpty() && regAt > 0 && now - regAt in 0 until SETTLE_MS
+        if (registered.isEmpty() || settling) {
+            // Register the SIM(s) as soon as one is readable — also when the phone was set up with no
+            // SIM and the card goes in later. An empty / disabled second slot can report NOT_READY or
+            // UNKNOWN for ever, so waiting for every slot to be "sure" meant the SIM was never
+            // registered (no SIM-removal lock) and the website kept showing "SIM removed".
+            // For a few minutes after that, re-read the set: a second SIM that finishes starting up
+            // is added, and a SIM first known by its network code is replaced by its real ICCID.
+            if (snap.present.isNotEmpty()) {
+                val ids = snap.present.sorted().joinToString(SEP)
+                if (registered.isEmpty()) AppPreferences.setSimRegisteredAt(context, now)
+                if (snap.present != registered) {
+                    AppPreferences.setLastKnownIccid(context, ids)
+                    Log.i(TAG, "SIM registered: $ids")
+                }
+                if (AppPreferences.getSimAlertState(context) != null) AppPreferences.setSimAlertState(context, null)
+                return
             }
-            return
+            if (registered.isEmpty()) return
+            // Settling, but every SIM is gone: a real removal — fall through and lock.
         }
         val missing = registered - snap.present
         if (missing.isEmpty()) {
@@ -96,9 +114,12 @@ object SimWatcher {
         val registered = registeredSims(context)
         return when {
             registered.isNotEmpty() && (registered - snap.present).isNotEmpty() -> if (snap.unsure) null else "absent"
+            // A readable SIM is in the phone: "present", even if the other slot is empty/disabled and
+            // reports a transient state (previously that kept the label null, so the website never
+            // moved off "SIM removed" after a SIM was put into a phone set up without one).
+            snap.present.isNotEmpty() -> "present"
             snap.unsure -> null
-            snap.present.isEmpty() -> "absent"
-            else -> "present"
+            else -> "absent"
         }
     }
 
