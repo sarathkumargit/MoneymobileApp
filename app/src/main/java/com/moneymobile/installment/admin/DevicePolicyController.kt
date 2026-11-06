@@ -38,10 +38,10 @@ class DevicePolicyController(private val context: Context) {
         // We no longer block mobile-network config — the customer must be able to use their
         // SIM's data. SIM SWAPS are handled by detection + instant lock, not by blocking.
         clearDataRestrictions()
-        // Factory reset is intentionally NOT blocked (v1.10.6): customer has full access while
-        // unlocked. EFRP (shop Google account) is the safety net — a reset requires the shop
-        // account to set the phone up again. blockTamperPaths() explicitly clears DISALLOW_FACTORY_RESET
-        // to clean up any restriction set by an older version of this app.
+        // v1.10.7: Settings factory reset is blocked by blockTamperPaths() (DISALLOW_FACTORY_RESET).
+        // Hardware reset (power+volume) is protected by EFRP — requires the shop Google account.
+        // Google account modification is open (allowAccountModification + blockTamperPaths clears
+        // DISALLOW_MODIFY_ACCOUNTS), so customers can freely add/remove Gmail accounts.
         allowAccountModification()
         blockSafeMode()
         lockClockSettings()
@@ -73,19 +73,22 @@ class DevicePolicyController(private val context: Context) {
      */
     fun blockTamperPaths() {
         if (!isDeviceOwner) return
-        // v1.10.6 — Full customer access while unlocked. EFRP (shop Google account) is the
-        // only post-reset protection; factory reset via Settings is allowed and EFRP handles it.
-        // All account, install, user, and factory-reset restrictions are explicitly cleared so
-        // the customer has a completely normal Android experience while payments are up to date.
-        // DISALLOW_SAFE_BOOT remains active (set in blockSafeMode) so safe-mode cannot bypass
-        // the overdue lock screen.
+        // v1.10.7 — Settings factory reset, adding users, and switching users are blocked.
+        // Google account access (DISALLOW_MODIFY_ACCOUNTS) stays OPEN so customers can add or
+        // remove Gmail accounts freely. App install/uninstall is also open (full customer access).
+        // After a hardware reset (power+volume), EFRP requires the shop's Google account.
+        // DISALLOW_SAFE_BOOT is set separately in blockSafeMode.
+        listOf(
+            UserManager.DISALLOW_FACTORY_RESET,
+            UserManager.DISALLOW_ADD_USER,
+            UserManager.DISALLOW_USER_SWITCH,
+        ).forEach { r ->
+            try { dpm.addUserRestriction(adminComponent, r) } catch (e: Exception) { Log.w("DPC", "restrict $r: ${e.message}") }
+        }
         listOf(
             UserManager.DISALLOW_INSTALL_APPS,
             UserManager.DISALLOW_UNINSTALL_APPS,
             UserManager.DISALLOW_MODIFY_ACCOUNTS,
-            UserManager.DISALLOW_ADD_USER,
-            UserManager.DISALLOW_USER_SWITCH,
-            UserManager.DISALLOW_FACTORY_RESET,
         ).forEach { r ->
             try { dpm.clearUserRestriction(adminComponent, r) } catch (e: Exception) { Log.w("DPC", "unrestrict $r: ${e.message}") }
         }
