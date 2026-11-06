@@ -38,9 +38,10 @@ class DevicePolicyController(private val context: Context) {
         // We no longer block mobile-network config — the customer must be able to use their
         // SIM's data. SIM SWAPS are handled by detection + instant lock, not by blocking.
         clearDataRestrictions()
-        blockFactoryReset()
-        // Accounts are NOT blocked: the customer must be able to add their own Google account
-        // so the Play Store works. (There is no shop account on the phone to protect.)
+        // Factory reset is intentionally NOT blocked (v1.10.6): customer has full access while
+        // unlocked. EFRP (shop Google account) is the safety net — a reset requires the shop
+        // account to set the phone up again. blockTamperPaths() explicitly clears DISALLOW_FACTORY_RESET
+        // to clean up any restriction set by an older version of this app.
         allowAccountModification()
         blockSafeMode()
         lockClockSettings()
@@ -72,22 +73,19 @@ class DevicePolicyController(private val context: Context) {
      */
     fun blockTamperPaths() {
         if (!isDeviceOwner) return
-        // v1.10.5 — Google Play fully open, APK sideloading allowed, side doors closed:
-        //  - BLOCKED: guest / second users (no lock there).
-        //  - ALLOWED: Google accounts (sign in / add / remove), Play Store installs/uninstalls,
-        //    AND APK sideloading from outside the Play Store (e.g. via Chrome download).
-        //    Gmail creation works via Chrome (accounts.google.com) and Play Store sign-in
-        //    (both use a web flow Google does not restrict on managed devices).
-        listOf(
-            UserManager.DISALLOW_ADD_USER,
-            UserManager.DISALLOW_USER_SWITCH
-        ).forEach { r ->
-            try { dpm.addUserRestriction(adminComponent, r) } catch (e: Exception) { Log.w("DPC", "restrict $r: ${e.message}") }
-        }
+        // v1.10.6 — Full customer access while unlocked. EFRP (shop Google account) is the
+        // only post-reset protection; factory reset via Settings is allowed and EFRP handles it.
+        // All account, install, user, and factory-reset restrictions are explicitly cleared so
+        // the customer has a completely normal Android experience while payments are up to date.
+        // DISALLOW_SAFE_BOOT remains active (set in blockSafeMode) so safe-mode cannot bypass
+        // the overdue lock screen.
         listOf(
             UserManager.DISALLOW_INSTALL_APPS,
             UserManager.DISALLOW_UNINSTALL_APPS,
-            UserManager.DISALLOW_MODIFY_ACCOUNTS
+            UserManager.DISALLOW_MODIFY_ACCOUNTS,
+            UserManager.DISALLOW_ADD_USER,
+            UserManager.DISALLOW_USER_SWITCH,
+            UserManager.DISALLOW_FACTORY_RESET,
         ).forEach { r ->
             try { dpm.clearUserRestriction(adminComponent, r) } catch (e: Exception) { Log.w("DPC", "unrestrict $r: ${e.message}") }
         }
