@@ -41,8 +41,16 @@ object CommandSig {
         val serverTime = a.serverTime ?: return false
         val expected = hmac(key, "agr|$enrId|${a.id}|${if (a.locked == true) 1 else 0}|${a.overdueLockAt ?: 0L}|$serverTime")
         if (!equal(expected, sig)) { Log.w(TAG, "agreement signature mismatch"); return false }
-        val skew = Math.abs(serverTime - OfflineLockGuard.trustedNow(context))
-        if (skew > MAX_SKEW_MS) { Log.w(TAG, "agreement is stale/replayed (skew ${skew / 1000}s)"); return false }
+        val skewMs = serverTime - OfflineLockGuard.trustedNow(context)
+        if (skewMs > MAX_SKEW_MS) {
+            // Phone clock is behind the server: re-sync and accept (signature is valid, so the data is fresh).
+            Log.w(TAG, "Clock re-synced: phone was ${skewMs / 1000}s behind server")
+            OfflineLockGuard.resyncClock(context, serverTime)
+        } else if (-skewMs > MAX_SKEW_MS) {
+            // serverTime is behind our trusted clock: this looks like a replay of old data.
+            Log.w(TAG, "agreement is stale/replayed (server was ${-skewMs / 1000}s behind phone)")
+            return false
+        }
         return true
     }
 
@@ -77,6 +85,22 @@ object CommandSig {
         val enrId = AppPreferences.getDeviceId(context) ?: return false
         if (sig.isNullOrBlank()) return false
         return equal(hmac(key, "frp|$enrId|${ids.joinToString(",")}"), sig)
+    }
+
+    /** USB policy (app 1.11.0+): applied only when the server signed it. Without a key, keep the current policy. */
+    fun usbOk(context: Context, p: com.moneymobile.installment.model.UsbPolicy): Boolean {
+        val key = AppPreferences.getCommandKey(context)?.takeIf { it.isNotBlank() } ?: return false
+        val enrId = AppPreferences.getDeviceId(context) ?: return false
+        val sig = p.sig ?: return false
+        return equal(hmac(key, "usb|$enrId|${if (p.strict) 1 else 0}|${p.until}"), sig)
+    }
+
+    /** Customer security notice (app 1.11.0+): shown only when the server signed it. */
+    fun noticeOk(context: Context, n: com.moneymobile.installment.model.TamperNotice): Boolean {
+        val key = AppPreferences.getCommandKey(context)?.takeIf { it.isNotBlank() } ?: return false
+        val enrId = AppPreferences.getDeviceId(context) ?: return false
+        val sig = n.sig ?: return false
+        return equal(hmac(key, "ntc|$enrId|${n.id}|${n.text}"), sig)
     }
 
     private fun hmac(keyHex: String, msg: String): String {

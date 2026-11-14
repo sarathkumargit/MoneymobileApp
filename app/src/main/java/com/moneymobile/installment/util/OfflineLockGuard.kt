@@ -50,7 +50,7 @@ object OfflineLockGuard {
         val anchor = AppPreferences.getClockAnchor(app)
 
         // Same boot as the anchor: uptime is the reliable measure — ignore whatever the wall clock says.
-        if (anchor != null && anchor.boot == boot && elapsed >= anchor.elapsed) {
+        if (anchor != null && boot != -1 && anchor.boot == boot && elapsed >= anchor.elapsed) {
             val est = anchor.ms + (elapsed - anchor.elapsed)
             if (elapsed - lastPersistElapsed > PERSIST_EVERY_MS) {
                 AppPreferences.setClockLastEst(app, est); lastPersistElapsed = elapsed
@@ -152,7 +152,18 @@ object OfflineLockGuard {
         }
     }
 
-    fun cancel(context: Context) {
+    /**
+     * Re-anchors the trusted clock to the server time — called by [CommandSig] when the phone's
+     * clock was stuck behind the server by more than [CommandSig.MAX_SKEW_MS].
+     * Does NOT change lock deadlines or reschedule alarms.
+     */
+    fun resyncClock(context: Context, serverNowMs: Long) {
+        val app = context.applicationContext
+        AppPreferences.setClockAnchor(app, AppPreferences.ClockAnchor(serverNowMs, SystemClock.elapsedRealtime(), bootCount(app)))
+        Log.i(TAG, "Clock re-synced to server time (was behind)")
+    }
+
+        fun cancel(context: Context) {
         val app = context.applicationContext
         try { app.getSystemService(AlarmManager::class.java)?.cancel(alarmIntent(app)) } catch (e: Exception) { }
     }

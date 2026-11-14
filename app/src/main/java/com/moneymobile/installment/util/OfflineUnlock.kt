@@ -36,13 +36,14 @@ object OfflineUnlock {
     fun verify(context: Context, input: String): Result {
         val deviceId = AppPreferences.getDeviceId(context) ?: return Result.NotEnrolled
         val token = AppPreferences.getDeviceToken(context) ?: return Result.NotEnrolled
-        val now = System.currentTimeMillis()
+        val now = OfflineLockGuard.trustedNow(context)
         val blockedUntil = AppPreferences.getOfflineBlockedUntil(context)
         if (blockedUntil > now) return Result.Blocked((blockedUntil - now + 59_999) / 60_000)
 
         val code = input.filter { it.isDigit() }
         val key = sha256Hex(token)
-        val nowStep = now / 1000 / STEP_SECONDS
+        // Use trustedNow for step calculation so moving the system clock can't reuse expired codes.
+        val nowStep = OfflineLockGuard.trustedNow(context) / 1000 / STEP_SECONDS
         val usedStep = AppPreferences.getOfflineUsedStep(context)
         var matchedUsed = false
         for (step in (nowStep - PAST_STEPS)..(nowStep + FUTURE_STEPS)) {
@@ -56,7 +57,7 @@ object OfflineUnlock {
         if (matchedUsed) return Result.Used
         val fails = AppPreferences.getOfflineFailCount(context) + 1
         if (fails >= MAX_FAILS) {
-            AppPreferences.setOfflineFailures(context, 0, now + BLOCK_MS)
+            AppPreferences.setOfflineFailures(context, 0, OfflineLockGuard.trustedNow(context) + BLOCK_MS)
             return Result.Blocked(BLOCK_MS / 60_000)
         }
         AppPreferences.setOfflineFailures(context, fails, 0L)

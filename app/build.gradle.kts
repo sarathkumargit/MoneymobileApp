@@ -14,8 +14,8 @@ android {
         targetSdk = 34
         // 19 = 1.10.0, the first build that can update itself online. Raise versionCode for EVERY release
         // (the website rejects an upload that is not newer, and Android never installs an older build).
-        versionCode = 26
-        versionName = "1.10.7"
+        versionCode = 34
+        versionName = "1.11.5"
 
         buildConfigField("String", "BASE_URL", "\"http://192.168.8.168:3000/api\"")
     }
