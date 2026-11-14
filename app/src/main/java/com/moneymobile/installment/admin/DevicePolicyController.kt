@@ -54,6 +54,7 @@ class DevicePolicyController(private val context: Context) {
             unlockUsbPort()
         }
         grantLocationPermissions()
+        grantPhoneStatePermissions()
         grantNotificationPermission()
         // Status bar is only disabled while LOCKED (see enterLockedMode) — disabling it
         // permanently would hide notifications from a customer who is paying on time.
@@ -265,6 +266,21 @@ class DevicePolicyController(private val context: Context) {
         }
     }
 
+    /**
+     * Phone-state permission, so the app can read the IMEI, serial and SIM card number (Android lets a
+     * Device Owner read them only with this permission). The USB setup file got it from `adb install -g`;
+     * QR setup has no adb, so without this a QR phone registered with no IMEI and the SIM-swap check
+     * fell back to the network code. Device Owner can grant it with no prompt.
+     */
+    fun grantPhoneStatePermissions() {
+        if (!isDeviceOwner) return
+        listOf(Manifest.permission.READ_PHONE_STATE, Manifest.permission.READ_PHONE_NUMBERS).forEach { perm ->
+            try {
+                dpm.setPermissionGrantState(adminComponent, context.packageName, perm, DevicePolicyManager.PERMISSION_GRANT_STATE_GRANTED)
+            } catch (e: Exception) { Log.w("DPC", "grant $perm: ${e.message}") }
+        }
+    }
+
     /** Android 13+ asks the customer before showing notifications; as Device Owner we grant it silently
      *  so the "your phone will lock on ..." payment reminders always appear. */
     fun grantNotificationPermission() {
@@ -351,10 +367,14 @@ class DevicePolicyController(private val context: Context) {
         // transfer and USB debugging, and they are removed cleanly with the app.
     }
 
-    private fun unlockUsbPort() {
+    private fun unlockUsbPort(force: Boolean = false) {
         if (!isDeviceOwner) return
-        listOf(UserManager.DISALLOW_USB_FILE_TRANSFER, UserManager.DISALLOW_DEBUGGING_FEATURES).forEach { r ->
-            try { dpm.clearUserRestriction(adminComponent, r) } catch (e: Exception) { Log.w("DPC", "clear $r: ${e.message}") }
+        // App 1.11.0: with the shop's strict USB policy, USB debugging + file transfer stay blocked even while
+        // unlocked (most PC unlock tools need USB debugging). Release always clears them (force = true).
+        if (force || !strictUsb()) {
+            listOf(UserManager.DISALLOW_USB_FILE_TRANSFER, UserManager.DISALLOW_DEBUGGING_FEATURES).forEach { r ->
+                try { dpm.clearUserRestriction(adminComponent, r) } catch (e: Exception) { Log.w("DPC", "clear $r: ${e.message}") }
+            }
         }
         // Only touch the USB hardware layer when it is actually switched off (an older build did that).
         // Calling it on every start is needless, and on a phone with a faulty USB layer it can crash
@@ -364,6 +384,53 @@ class DevicePolicyController(private val context: Context) {
                 if (!dpm.isUsbDataSignalingEnabled) dpm.setUsbDataSignalingEnabled(true)
             } catch (e: Exception) { Log.w("DPC", "usb data on: ${e.message}") }
         }
+    }
+
+    private fun securityPrefs() = context.applicationContext.getSharedPreferences("mm_security", android.content.Context.MODE_PRIVATE)
+    private fun strictUsb(): Boolean = securityPrefs().getBoolean("strict_usb", false)
+
+    /**
+     * Shop's USB policy (app 1.11.0+, signed by the server). strict = USB debugging and file transfer blocked at
+     * all times; not strict (or a staff "USB service" window) = normal USB while the phone is unlocked.
+     */
+    fun applyUsbPolicy(strict: Boolean) {
+        if (!isDeviceOwner) return
+        val changed = strictUsb() != strict
+        securityPrefs().edit().putBoolean("strict_usb", strict).apply()
+        if (strict) {
+            lockUsbPort()
+        } else if (changed && !com.moneymobile.installment.util.AppPreferences.isDeviceLocked(context)) {
+            unlockUsbPort(force = true)
+        }
+    }
+
+    /**
+     * Shop's name + phone on the lock screen and in Android's "blocked by your administrator" messages, so anyone
+     * trying a reset or USB debugging sees whose phone this is. Only written when it changes.
+     */
+    fun applySupportMessages(shopName: String, shopPhone: String) {
+        if (!isDeviceOwner || shopName.isBlank()) return
+        val short = "Under installment with $shopName" + (if (shopPhone.isNotBlank()) ". Call $shopPhone" else "")
+        val full = "This phone is under an installment agreement with $shopName" +
+            (if (shopPhone.isNotBlank()) " ($shopPhone)" else "") +
+            ". Resetting, unlocking or flashing it without the shop is not allowed and is reported to the shop."
+        val sig = "$short|$full"
+        if (securityPrefs().getString("support_msg", null) == sig) return
+        try {
+            dpm.setShortSupportMessage(adminComponent, short.take(190))
+            dpm.setLongSupportMessage(adminComponent, full)
+            dpm.setDeviceOwnerLockScreenInfo(adminComponent, short)
+            securityPrefs().edit().putString("support_msg", sig).apply()
+        } catch (e: Exception) { Log.w("DPC", "support message: ${e.message}") }
+    }
+
+    private fun clearSupportMessages() {
+        try {
+            dpm.setShortSupportMessage(adminComponent, null)
+            dpm.setLongSupportMessage(adminComponent, null)
+            dpm.setDeviceOwnerLockScreenInfo(adminComponent, null)
+            securityPrefs().edit().remove("support_msg").remove("strict_usb").apply()
+        } catch (e: Exception) { Log.w("DPC", "clear support message: ${e.message}") }
     }
 
     fun exitLockedMode() {
@@ -537,8 +604,10 @@ class DevicePolicyController(private val context: Context) {
         // 4. Clear the kiosk allowlist.
         try { dpm.setLockTaskPackages(adminComponent, arrayOf()) } catch (e: Exception) { Log.w("DPC", "clear lock task: ${e.message}") }
         // 4b. USB data is a policy stored by Android, not by this app, so it would survive our removal.
-        //     Switch it back on explicitly as the very last privileged step.
-        unlockUsbPort()
+        //     Switch it back on explicitly as the very last privileged step (strict USB policy or not).
+        unlockUsbPort(force = true)
+        // 4c. The shop's name/phone messages belong to the managed phone: remove them on release.
+        clearSupportMessages()
         // 5. Finally give up Device Owner. MUST be last — after this, no privileged call works.
         try {
             dpm.clearDeviceOwnerApp(context.packageName)

@@ -33,6 +33,9 @@ object ApiClient {
                 .build()
             chain.proceed(request)
         }
+        // App 1.11.0+: sign each check-in with the hardware device key (security/CheckinSigner). Added last so
+        // it signs the exact bytes that go out.
+        .addInterceptor(com.moneymobile.installment.security.CheckinSigner { appContext })
         .build()
 
     // Any command this app build doesn't recognise (e.g. a newer server command) becomes NONE

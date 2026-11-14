@@ -56,8 +56,13 @@ if not "!DEVICE_STATE!"=="device" (
   echo [ERROR] Phone not ready. Enable USB Debugging and tap Allow on the phone.
   pause & exit /b 1
 )
+rem The phone can take a few seconds to answer right after connecting: ask again until it does.
+set "BRAND=" & set "MODEL=" & set /a MM_TRY=0
+:get_brand
 for /f "delims=" %%i in ('"%ADB%" shell getprop ro.product.manufacturer 2^>nul') do set BRAND=%%i
 for /f "delims=" %%i in ('"%ADB%" shell getprop ro.product.model 2^>nul') do set MODEL=%%i
+set /a MM_TRY+=1
+if not defined BRAND if !MM_TRY! lss 10 ( timeout /t 2 /nobreak >nul & goto get_brand )
 echo [OK] Connected: !BRAND! !MODEL!
 
 :: Already managed by MoneyMobile? Then this run is just an app UPDATE (keeps customer + lock status).
@@ -65,8 +70,8 @@ echo [OK] Connected: !BRAND! !MODEL!
 if !errorlevel! equ 0 (
   echo.
   echo [3/3] This phone is already set up - updating the app only...
-  "%ADB%" install -r -g MoneyMobile.apk > "%TEMP%\mm_upd.txt" 2>&1
-  type "%TEMP%\mm_upd.txt"
+  call :install_app
+  copy /y "%TEMP%\mm_inst.txt" "%TEMP%\mm_upd.txt" >nul
   echo.
   echo  =====================================================
   findstr /I /C:"Success" "%TEMP%\mm_upd.txt" >nul
@@ -82,6 +87,7 @@ if !errorlevel! equ 0 (
     ) else (
       "%ADB%" shell am start -n com.moneymobile.installment/.ui.SplashActivity >nul 2>&1
     )
+    call :keep_running
     echo    DONE - !BRAND! !MODEL! updated.
     echo    Customer, registration and lock status are unchanged.
     echo.
@@ -103,9 +109,23 @@ if !errorlevel! equ 0 (
 
 echo.
 echo [3/5] New phone - installing the app...
-"%ADB%" install -r -g MoneyMobile.apk
-if %errorlevel% neq 0 ( echo [ERROR] Install failed. & pause & exit /b 1 )
-echo [OK] Installed.
+set "MM_HAVE_APP="
+rem Already installed ^(an earlier run, or installed on the phone itself from the APK file^): skip.
+"%ADB%" shell pm path com.moneymobile.installment 2>nul | findstr /C:"package:" >nul && set "MM_HAVE_APP=old"
+if not defined MM_HAVE_APP (
+  call :install_app
+  if "!MM_INSTALL!"=="OK" set "MM_HAVE_APP=new"
+)
+if not defined MM_HAVE_APP (
+  "%ADB%" shell pm path com.moneymobile.installment 2>nul | findstr /C:"package:" >nul && set "MM_HAVE_APP=old"
+)
+if not defined MM_HAVE_APP (
+  echo.
+  echo [ERROR] Install failed - see the message above.
+  call :xiaomi_help
+  pause & exit /b 1
+)
+if "!MM_HAVE_APP!"=="new" ( echo [OK] Installed. ) else ( echo [OK] The app is already on the phone ^(from the earlier run^) - continuing. )
 
 echo.
 echo [4/5] Enabling full management ^(Device Owner^)...
@@ -118,13 +138,29 @@ if not defined ALREADY (
   findstr /I /C:"Success" "%TEMP%\mm_dpm.txt" >nul
   if !errorlevel! neq 0 (
     echo.
-    echo [ERROR] Could not enable management. Usually an account is still signed in.
-    echo  Remove accounts in Settings ^> Passwords ^& accounts ^(WhatsApp can stay^), then run again:
-    "%ADB%" shell dumpsys account 2>nul | findstr /C:"Account {" | findstr /V /C:"Session:"
+    echo [ERROR] Could not enable management.
+    set "MM_WHY="
+    findstr /I /C:"account" "%TEMP%\mm_dpm.txt" >nul && set "MM_WHY=account"
+    if not defined MM_WHY findstr /I /C:"provisioned" /C:"already" /C:"users" "%TEMP%\mm_dpm.txt" >nul && set "MM_WHY=used"
+    if "!MM_WHY!"=="account" (
+      echo  An account is still signed in. Remove ALL of these ^(Settings ^> Accounts^), WhatsApp can stay:
+      "%ADB%" shell dumpsys account 2>nul | findstr /C:"Account {" | findstr /V /C:"Session:"
+      echo  Xiaomi account: Settings ^> Xiaomi account ^> Sign out ^(let it turn off Find device^).
+      echo  Then run this file again - the app is already installed, so it continues from here.
+    ) else if "!MM_WHY!"=="used" (
+      echo  This phone was already set up before ^(or has a second user / Second space^).
+      echo  Factory reset it, skip all accounts, and run this file again.
+    ) else (
+      echo  Xiaomi / Redmi / Poco: Developer options ^> turn ON "USB debugging ^(Security settings^)".
+      echo  Xiaomi asks you to sign in to a Mi account to switch it on: sign in, switch it on,
+      echo  then sign OUT again ^(Settings ^> Xiaomi account ^> Sign out^) and run this file again.
+      echo  Other brands: see the message above.
+    )
     pause & exit /b 1
   )
 )
 
+call :keep_running
 echo.
 echo [5/5] Registering the phone with the shop...
 "%ADB%" logcat -c >nul 2>&1
@@ -185,3 +221,127 @@ if "!MMDONE!"=="OK" (
 echo  =====================================================
 echo.
 pause
+exit /b 0
+
+:: -- Install the app ----------------------------------------------------------
+:: Every brand: 1) adb install (with -g, except Xiaomi: it refuses -g and drops the connection),
+:: each try limited in time so a phone that never answers can't hang the setup; 2) if that fails,
+:: the APK is copied to the phone and installed ON the phone. Path 2 needs no Mi account and no
+:: "Install via USB" - it is how Xiaomi / Redmi / Poco always work. Nothing is lost without -g:
+:: once MoneyMobile is Device Owner it grants its own permissions.
+:install_app
+set "MM_INSTALL="
+call :app_vc MM_VC_BEFORE
+echo !BRAND! | findstr /I "xiaomi redmi poco" >nul
+if !errorlevel! neq 0 (
+  call :adb_install_limited "-g" 120
+  findstr /C:"Success" "%TEMP%\mm_inst.txt" >nul 2>&1 && set "MM_INSTALL=OK"
+  if not defined MM_INSTALL (
+    echo       First try was refused - trying again...
+    timeout /t 3 /nobreak >nul
+  )
+) else (
+  echo       Xiaomi phone - tap Install on the phone if it asks...
+)
+if not defined MM_INSTALL (
+  call :adb_install_limited "" 90
+  findstr /C:"Success" "%TEMP%\mm_inst.txt" >nul 2>&1 && set "MM_INSTALL=OK"
+)
+if not defined MM_INSTALL call :install_on_phone
+type "%TEMP%\mm_inst.txt"
+exit /b 0
+
+:: adb install, at most %2 seconds (output in mm_inst.txt).
+:adb_install_limited
+del /q "%TEMP%\mm_inst.txt" "%TEMP%\mm_inst.done" 2>nul
+start "" /b cmd /c ""%ADB%" install -r %~1 MoneyMobile.apk > "%TEMP%\mm_inst.txt" 2>&1 & echo done> "%TEMP%\mm_inst.done""
+set /a MM_T=0
+:ail_wait
+if exist "%TEMP%\mm_inst.done" exit /b 0
+if !MM_T! geq %~2 (
+  taskkill /f /im adb.exe >nul 2>&1
+  timeout /t 2 /nobreak >nul
+  echo No answer from the phone after %~2 seconds.>> "%TEMP%\mm_inst.txt"
+  "%ADB%" start-server >nul 2>&1
+  exit /b 0
+)
+timeout /t 2 /nobreak >nul
+set /a MM_T+=2
+goto ail_wait
+
+:: Copy the APK to the phone and let the phone's own installer install it.
+:install_on_phone
+echo       Copying the app to the phone and installing it there...
+set "MM_WEB=!SERVER_URL!"
+if "!MM_WEB:~-1!"=="/" set "MM_WEB=!MM_WEB:~0,-1!"
+if /i "!MM_WEB:~-4!"=="/api" set "MM_WEB=!MM_WEB:~0,-4!"
+call :adb_push_limited 60
+findstr /I /C:"pushed" "%TEMP%\mm_push.txt" >nul 2>&1
+if !errorlevel! equ 0 (
+  "%ADB%" shell am start -a android.intent.action.VIEW -t application/vnd.android.package-archive -d file:///sdcard/Download/MoneyMobile.apk >nul 2>&1
+  echo.
+  echo       ^>^>^> ON THE PHONE: tap INSTALL ^(choose "Install anyway" if Xiaomi warns^).
+  echo           Nothing opened? File Manager ^> Downloads ^> MoneyMobile.apk ^> Install
+  echo           ^(allow "install unknown apps" for File Manager if it asks^).
+) else (
+  echo.
+  echo       ^>^>^> The USB connection is not answering. Install the app ON THE PHONE instead:
+  if defined MM_WEB ( echo           open Chrome on the phone and go to:  !MM_WEB!/api/setup-kit/apk?src=bundled ) else ( echo           open Chrome on the phone and download MoneyMobile.apk from your MoneyMobile website ^(Install App^) )
+  echo           then open the download and tap Install ^(allow Chrome to install apps if it asks^).
+)
+echo           Waiting up to 5 minutes ^(keep the cable plugged in^)...
+set /a MM_T=0
+:iop_wait
+call :app_vc MM_VC_NOW
+if defined MM_VC_NOW if not "!MM_VC_NOW!"=="!MM_VC_BEFORE!" (
+  echo Success ^(installed on the phone^)> "%TEMP%\mm_inst.txt"
+  set "MM_INSTALL=OK"
+  exit /b 0
+)
+if !MM_T! geq 300 (
+  echo The app was not installed on the phone within 5 minutes.> "%TEMP%\mm_inst.txt"
+  exit /b 0
+)
+timeout /t 3 /nobreak >nul
+set /a MM_T+=3
+goto iop_wait
+
+:: adb push of the APK, at most %1 seconds (output in mm_push.txt).
+:adb_push_limited
+del /q "%TEMP%\mm_push.txt" "%TEMP%\mm_push.done" 2>nul
+start "" /b cmd /c ""%ADB%" push MoneyMobile.apk /sdcard/Download/MoneyMobile.apk > "%TEMP%\mm_push.txt" 2>&1 & echo done> "%TEMP%\mm_push.done""
+set /a MM_T=0
+:apl_wait
+if exist "%TEMP%\mm_push.done" exit /b 0
+if !MM_T! geq %~1 (
+  taskkill /f /im adb.exe >nul 2>&1
+  timeout /t 2 /nobreak >nul
+  "%ADB%" start-server >nul 2>&1
+  exit /b 0
+)
+timeout /t 2 /nobreak >nul
+set /a MM_T+=2
+goto apl_wait
+
+:: Installed app's versionCode into the variable named %1 (empty when not installed).
+:app_vc
+set "%~1="
+for /f "tokens=2 delims== " %%v in ('"%ADB%" shell dumpsys package com.moneymobile.installment 2^>nul ^| findstr /C:"versionCode="') do if not defined %~1 set "%~1=%%v"
+exit /b 0
+
+:: Keeps MoneyMobile running in the background (Xiaomi / Infinix / Tecno battery savers stop apps
+:: otherwise, the usual reason a phone stops checking in).
+:keep_running
+"%ADB%" shell dumpsys deviceidle whitelist +com.moneymobile.installment >nul 2>&1
+"%ADB%" shell cmd appops set com.moneymobile.installment RUN_IN_BACKGROUND allow >nul 2>&1
+"%ADB%" shell cmd appops set com.moneymobile.installment RUN_ANY_IN_BACKGROUND allow >nul 2>&1
+exit /b 0
+
+:xiaomi_help
+echo !BRAND! | findstr /I "xiaomi redmi poco" >nul
+if !errorlevel! equ 0 (
+  echo.
+  echo  Xiaomi / Redmi / Poco: keep the phone UNLOCKED and run this file again.
+  echo  When it says "ON THE PHONE: tap INSTALL", tap Install on the phone.
+)
+exit /b 0

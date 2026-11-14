@@ -42,6 +42,18 @@ interface ApiService {
         @Body request: AppUpdateStatusRequest
     ): Response<ApiResponse<Unit>>
 
+    /** How setting up this phone went (steps + any crash) — shown to the shop on Device Mgmt */
+    @POST("devices/setup-report")
+    suspend fun reportSetup(
+        @Body request: SetupReportRequest
+    ): Response<ApiResponse<Unit>>
+
+    /** App 1.11.0+: register the hardware device key (Android key attestation) */
+    @POST("devices/attest")
+    suspend fun attest(
+        @Body request: AttestRequest
+    ): Response<AttestResponse>
+
     /** Acknowledge a command received from backend */
     @POST("devices/command-ack")
     suspend fun acknowledgeCommand(

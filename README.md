@@ -157,3 +157,64 @@ Originals of changed files: `.backup-2026-11-02-app-updates/`.
 ## v1.10.1 — Per-shop reset protection status
 Applies the shop's reset-protection Google account(s) only when the server signed the list (`CommandSig.frpOk`) and reports
 what Android really holds (`DevicePolicyController.frpStatus`) on every check-in. Originals: `.backup-2026-11-03-reset-protection/`.
+
+## v1.10.9 — Bottom tab bar + Google account
+The customer screen has a Home / Google / Help tab bar (`ui/MainTabs.kt`, layout `activity_main.xml`; Home is the original
+dashboard, unchanged). The Google tab opens Android's own "Add account" screen for Google (sign in or Create account); once the
+account is on the phone, Play Store, Gmail and YouTube use it automatically. Account changes stay allowed
+(`DevicePolicyController.allowAccountModification`). The password is typed only on Google's screen. Originals:
+`.backup-2026-11-09-google-tabs/`.
+
+## v1.11.0 — Anti-unlock protection (web migrations 0025–0029)
+- **Hardware device key** (`security/DeviceKey.kt`): when the server asks (heartbeat `attest_challenge`), the app creates an EC key in
+  the phone's secure chip (StrongBox or TEE) with Android key attestation and registers it at `/api/devices/attest`. A reset or
+  flash destroys it for good. `security/CheckinSigner.kt` signs every check-in (`X-MM-Ts`, `X-MM-Sig` = ECDSA-SHA256 over
+  `"<ts>." + body`); the timestamp always increases (replay guard).
+- **Strict USB** (`DevicePolicyController.applyUsbPolicy`): with the shop's policy (signed `usb_policy`), USB debugging and file
+  transfer stay blocked even while unlocked; staff can open a 30-minute "USB service" window from Device Mgmt. Release clears it.
+- **Shop message** (`applySupportMessages`): shop name + phone on the lock screen and in Android's "blocked by your administrator"
+  messages. Cleared on Release.
+- **Tamper signs**: the heartbeat reports `key_state`, `adb_enabled`, `dev_options`; a signed `tamper_notice` is shown once
+  (`security/SecurityNotice.kt`).
+Nothing here can affect locking: every step is isolated. Originals: `.backup-2026-11-10-anti-unlock/`.
+
+## v1.11.1 — Create a new Gmail
+On a managed phone Android's own "Add account" screen shows Google's business sign-in, which has no "Create account".
+The Google tab now has two buttons: **Sign in with existing Gmail** (Android's add-account screen, as before) and
+**Create a new Gmail account** (opens accounts.google.com/signup in Chrome, or any browser). After creating the account
+the customer taps Sign in to add it to the phone. Code: `ui/MainTabs.kt` (`openCreateAccount`). Originals:
+`.backup-2026-11-11-create-gmail/`.
+
+## v1.11.2 — Gmail creation through Play Store; Google tab off while locked
+Google's sign-up page in Chrome stops half-way on a managed phone and hands over to Play Store, where the new address
+doesn't exist yet. "Create a new Gmail account" now opens **Play Store**, whose sign-in has "Create account" and creates the
+account and adds it to the phone in one go (browser sign-up only if Play Store is missing). While the phone is locked for
+payment, both Google buttons are disabled (`MainTabs.bindGoogleLock`). Originals: `.backup-2026-11-11-gmail-playstore/`.
+
+## v1.11.3 — One "Create a new Gmail account" button (Chrome Google search)
+On a managed phone neither Android's add-account screen nor Play Store's sign-in offers "Create account", and opening
+Google's sign-up page directly hands over to Play Store half-way. The Google tab now has ONE button that opens a normal
+Google search for "create new Gmail account" in Chrome; Google's "Create a Google Account" result completes the account in
+Chrome. Disabled while the phone is locked. Originals: `.backup-2026-11-11-gmail-search/`.
+
+
+## v1.11.4 — Offline release code
+
+- New: **Release with shop code**. The shop owner creates a 10-digit code on the website (customer page or
+  Device Mgmt → *Offline release code*, owner only, reason required, extra confirmation if money is owed).
+  Typed on the phone it removes ALL protection with no internet — reset protection, restrictions, kiosk,
+  USB block and Device Owner — so the phone can be factory reset and set up again.
+- Where to type it: Help tab → *Shop: release with shop code*, or on the lock screen *Enter unlock code* →
+  *Release code*.
+- The code is checked on the phone (HMAC of the device token, label `mm-release`, 10-minute steps, valid
+  2 hours, one use, 5 wrong tries → 30-minute block). An unlock code can never release a phone.
+- The phone reports the release (`OFFLINE_RELEASE_CODE`) as soon as it has internet (WorkManager retries).
+  The website marks the phone released; the agreement is closed only if nothing is owed.
+- Files: `util/OfflineRelease.kt` (+ `ReleaseReportWorker`), `ui/ReleaseCodeDialog.kt`; web:
+  `lib/devices/offline-release.ts`, `app/shop/unlocks/release-actions.ts`, `components/unlocks/release-code-button.tsx`,
+  `api/devices/security-event` (handles OFFLINE_RELEASE_CODE).
+- Also in 1.11.4: the app reads **both IMEIs** (after granting itself the phone-state permission as Device Owner)
+  and sends them at registration and on every check-in. The server finds the phone record by either IMEI, so a
+  phone that registered without one (Xiaomi set up without `adb install -g`) links itself on its next check-in.
+  Anything that still can't be matched appears in Device Mgmt → **Needs linking** with a Link button (web
+  migration `0030_device_linking.sql`, which also makes Reset for resale / Delete phone all-or-nothing).

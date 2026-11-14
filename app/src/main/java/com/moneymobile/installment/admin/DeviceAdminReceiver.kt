@@ -4,7 +4,9 @@ import android.app.admin.DeviceAdminReceiver
 import android.content.Context
 import android.content.Intent
 import android.util.Log
+import com.moneymobile.installment.provisioning.ProvisioningSetup
 import com.moneymobile.installment.service.ManagementService
+import com.moneymobile.installment.util.SetupLog
 
 class DeviceAdminReceiver : DeviceAdminReceiver() {
 
@@ -15,10 +17,12 @@ class DeviceAdminReceiver : DeviceAdminReceiver() {
     override fun onEnabled(context: Context, intent: Intent) {
         super.onEnabled(context, intent)
         Log.i(TAG, "Device Admin enabled")
+        SetupLog.step(context, "admin enabled")
         // `adb shell dpm set-device-owner` triggers onEnabled (onProfileProvisioningComplete
         // only fires for QR/NFC provisioning), so apply the baseline protections here too.
-        val controller = DevicePolicyController(context)
-        if (controller.isDeviceOwner) controller.applyAllRestrictions()
+        // Off the main thread: during QR setup a slow phone could otherwise time out here.
+        val pending = goAsync()
+        ProvisioningSetup.finishInBackground(context, "enabled") { pending.finish() }
     }
 
     override fun onDisabled(context: Context, intent: Intent) {
@@ -31,18 +35,16 @@ class DeviceAdminReceiver : DeviceAdminReceiver() {
     override fun onProfileProvisioningComplete(context: Context, intent: Intent) {
         super.onProfileProvisioningComplete(context, intent)
         Log.i(TAG, "Device Owner provisioning complete")
+        SetupLog.step(context, "qr: provisioning complete")
         // QR setup: save the shop details from the QR and register in the background.
-        com.moneymobile.installment.provisioning.ProvisioningSetup.handle(
-            context, com.moneymobile.installment.provisioning.ProvisioningSetup.extrasFrom(intent)
-        )
-
-        // Apply all restrictions immediately after provisioning
-        val controller = DevicePolicyController(context)
-        controller.applyAllRestrictions()
-
-        // Start management service
-        val serviceIntent = Intent(context, ManagementService::class.java)
-        context.startForegroundService(serviceIntent)
+        try {
+            ProvisioningSetup.handle(context, ProvisioningSetup.extrasFrom(intent))
+        } catch (e: Throwable) {
+            SetupLog.step(context, "qr: save shop details (complete)", e)
+        }
+        // Restrictions + background service, off the main thread (see ProvisioningSetup).
+        val pending = goAsync()
+        ProvisioningSetup.finishInBackground(context, "complete", startService = true) { pending.finish() }
     }
 
     override fun onPasswordFailed(context: Context, intent: Intent) {

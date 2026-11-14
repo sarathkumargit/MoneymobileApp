@@ -9,6 +9,7 @@ import com.moneymobile.installment.enrollment.EnrollmentRepository
 import com.moneymobile.installment.enrollment.EnrollmentResult
 import com.moneymobile.installment.service.ManagementService
 import com.moneymobile.installment.util.AppPreferences
+import com.moneymobile.installment.util.SetupLog
 import java.util.concurrent.TimeUnit
 
 /**
@@ -23,9 +24,18 @@ class AutoEnrollWorker(context: Context, params: WorkerParameters) : CoroutineWo
         val shopId = AppPreferences.getSetupShopId(ctx) ?: return Result.success()
         val secret = AppPreferences.getSetupSecret(ctx) ?: return Result.success()
 
+        // Before registering: the phone is identified by its IMEI, which needs the phone-state
+        // permission (QR setup doesn't get it from adb like the USB setup does).
+        try {
+            val dpc = DevicePolicyController(ctx)
+            if (dpc.isDeviceOwner) dpc.grantPhoneStatePermissions()
+        } catch (e: Exception) { Log.w(TAG, "phone-state permission: ${e.message}") }
+
         return when (val r = EnrollmentRepository(ctx).autoEnroll(shopId, secret)) {
             is EnrollmentResult.Success -> {
                 Log.i(TAG, "RESULT=OK (background)")
+                SetupLog.step(ctx, "registered with the shop")
+                SetupReportWorker.enqueue(ctx, SetupReportWorker.STAGE_ENROLLED)
                 try {
                     val dpc = DevicePolicyController(ctx)
                     if (dpc.isDeviceOwner) dpc.applyAllRestrictions()
@@ -34,7 +44,12 @@ class AutoEnrollWorker(context: Context, params: WorkerParameters) : CoroutineWo
                 Result.success()
             }
             is EnrollmentResult.NetworkError -> { Log.w(TAG, "RESULT=NETWORK ${r.message}"); Result.retry() }
-            is EnrollmentResult.Failure -> { Log.w(TAG, "RESULT=FAIL ${r.message}"); Result.retry() }
+            is EnrollmentResult.Failure -> {
+                Log.w(TAG, "RESULT=FAIL ${r.message}")
+                // Logged once per attempt; the setup report shows the shop why registration is failing.
+                if (runAttemptCount < 3) SetupLog.step(ctx, "registration refused: ${r.message}".take(200))
+                Result.retry()
+            }
         }
     }
 

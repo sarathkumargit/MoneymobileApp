@@ -57,6 +57,8 @@
         <package android:name="com.samsung.android.incallui" />
         <package android:name="com.samsung.android.dialer" />
         <package android:name="com.google.android.apps.messaging" />
+        <!-- Google tab "Create a new Gmail account" opens Play Store's sign-in (app 1.11.2). -->
+        <package android:name="com.android.vending" />
         <package android:name="com.samsung.android.messaging" />
         <package android:name="com.android.mms" />
     </queries>

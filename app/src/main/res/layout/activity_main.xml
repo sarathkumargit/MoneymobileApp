@@ -1,257 +1,549 @@
 <?xml version="1.0" encoding="utf-8"?>
-<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+<!-- Dashboard with a bottom tab bar (Home / Google / Help), iOS-style. Each tab is a page in the same
+     activity; MainTabs.kt switches between them. The Home page is the original dashboard, unchanged
+     (original file: .backup-2026-11-09-google-tabs/activity_main.xml). -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/bg_dark"
-    android:fillViewport="true">
+    android:orientation="vertical"
+    android:background="@color/bg_dark">
 
-    <LinearLayout
+    <FrameLayout
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="vertical"
-        android:paddingHorizontal="16dp"
-        android:paddingBottom="24dp">
+        android:layout_height="0dp"
+        android:layout_weight="1">
 
-        <!-- Large title + status -->
-        <LinearLayout
+        <ScrollView
+            android:id="@+id/pageHome"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:gravity="bottom"
-            android:layout_marginTop="28dp"
-            android:layout_marginBottom="16dp"
-            android:paddingHorizontal="4dp">
+            android:layout_height="match_parent"
+            android:background="@color/bg_dark"
+            android:fillViewport="true">
+        
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:paddingHorizontal="16dp"
+                android:paddingBottom="24dp">
+        
+                <!-- Large title + status -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal"
+                    android:gravity="bottom"
+                    android:layout_marginTop="28dp"
+                    android:layout_marginBottom="16dp"
+                    android:paddingHorizontal="4dp">
+        
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+                        <TextView
+                            android:layout_width="wrap_content" android:layout_height="wrap_content"
+                            android:text="MoneyMobile" android:textColor="@color/text_primary"
+                            android:textSize="34sp" android:textStyle="bold"
+                            android:letterSpacing="-0.02" />
+                        <TextView
+                            android:layout_width="wrap_content" android:layout_height="wrap_content"
+                            android:text="Installment account" android:textColor="@color/text_secondary"
+                            android:textSize="15sp" />
+                    </LinearLayout>
+        
+                    <TextView
+                        android:id="@+id/tvStatusChip"
+                        android:layout_width="wrap_content" android:layout_height="wrap_content"
+                        android:background="@drawable/bg_status_chip"
+                        android:backgroundTint="@color/tint_success"
+                        android:text="● Active" android:textColor="@color/success"
+                        android:textSize="13sp" android:fontFamily="sans-serif-medium"
+                        android:paddingHorizontal="12dp" android:paddingVertical="6dp" />
+                </LinearLayout>
+        
+                <!-- Account -->
+                <LinearLayout
+                    android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:background="@drawable/bg_card" android:orientation="vertical"
+                    android:paddingHorizontal="16dp" android:paddingVertical="14dp"
+                    android:layout_marginBottom="20dp">
+        
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                        android:text="Account holder" android:textColor="@color/text_secondary"
+                        android:textSize="13sp" android:layout_marginBottom="4dp" />
+                    <TextView android:id="@+id/tvCustomerName"
+                        android:layout_width="wrap_content" android:layout_height="wrap_content"
+                        android:text="—" android:textColor="@color/text_primary"
+                        android:textSize="20sp" android:fontFamily="sans-serif-medium" />
+                    <TextView android:id="@+id/tvDeviceModel"
+                        android:layout_width="wrap_content" android:layout_height="wrap_content"
+                        android:text="Registered device" android:textColor="@color/text_secondary"
+                        android:textSize="15sp" android:layout_marginTop="2dp" />
+                    <TextView android:id="@+id/tvAgreementLine"
+                        android:layout_width="wrap_content" android:layout_height="wrap_content"
+                        android:text="Connecting…"
+                        android:textColor="@color/success" android:textSize="15sp"
+                        android:layout_marginTop="10dp" />
+                </LinearLayout>
+        
+                <!-- Remaining balance -->
+                <LinearLayout
+                    android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:background="@drawable/bg_balance" android:orientation="vertical"
+                    android:paddingHorizontal="16dp" android:paddingVertical="16dp"
+                    android:layout_marginBottom="20dp">
+        
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                        android:text="Remaining balance" android:textColor="@color/text_secondary"
+                        android:textSize="13sp" />
+                    <TextView android:id="@+id/tvRemainingBalance"
+                        android:layout_width="wrap_content" android:layout_height="wrap_content"
+                        android:text="—" android:textColor="@color/text_primary"
+                        android:textSize="40sp" android:fontFamily="sans-serif-medium"
+                        android:letterSpacing="-0.02"
+                        android:layout_marginTop="2dp" android:layout_marginBottom="14dp" />
+        
+                    <com.google.android.material.progressindicator.LinearProgressIndicator
+                        android:id="@+id/progressPaid"
+                        android:layout_width="match_parent" android:layout_height="wrap_content"
+                        android:progress="0"
+                        app:trackThickness="6dp"
+                        app:trackCornerRadius="3dp"
+                        app:indicatorColor="@color/primary"
+                        app:trackColor="@color/track"
+                        android:layout_marginBottom="8dp" />
+        
+                    <TextView android:id="@+id/tvPaidOfTotal"
+                        android:layout_width="wrap_content" android:layout_height="wrap_content"
+                        android:text="—"
+                        android:textColor="@color/text_secondary" android:textSize="13sp" />
+                </LinearLayout>
+        
+                <!-- Auto-lock deadline: shown only while a payment deadline is pending (works offline) -->
+                <LinearLayout
+                    android:id="@+id/cardLockTime"
+                    android:visibility="gone"
+                    android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:background="@drawable/bg_card" android:orientation="vertical"
+                    android:paddingHorizontal="16dp" android:paddingVertical="14dp"
+                    android:layout_marginBottom="20dp">
+        
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                        android:text="Phone will lock on" android:textColor="@color/text_secondary"
+                        android:textSize="13sp" android:layout_marginBottom="4dp" />
+                    <TextView android:id="@+id/tvLockTime"
+                        android:layout_width="wrap_content" android:layout_height="wrap_content"
+                        android:text="—" android:textColor="@color/warning"
+                        android:textSize="20sp" android:fontFamily="sans-serif-medium" />
+                    <TextView android:id="@+id/tvLockCountdown"
+                        android:layout_width="wrap_content" android:layout_height="wrap_content"
+                        android:text="—" android:textColor="@color/text_primary" android:textSize="15sp"
+                        android:layout_marginTop="2dp" android:layout_marginBottom="8dp" />
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                        android:text="Make your payment before this time to keep your phone unlocked. This works even without internet."
+                        android:textColor="@color/text_secondary" android:textSize="13sp" />
+                </LinearLayout>
+        
+                <!-- Details: inset grouped list -->
+                <LinearLayout
+                    android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:background="@drawable/bg_card" android:orientation="vertical"
+                    android:paddingStart="16dp" android:layout_marginBottom="24dp">
+        
+                    <LinearLayout android:layout_width="match_parent" android:layout_height="48dp"
+                        android:orientation="horizontal" android:gravity="center_vertical"
+                        android:paddingEnd="16dp">
+                        <TextView android:layout_width="0dp" android:layout_height="wrap_content"
+                            android:layout_weight="1" android:text="Total price"
+                            android:textColor="@color/text_primary" android:textSize="17sp" />
+                        <TextView android:id="@+id/tvTotalPrice"
+                            android:layout_width="wrap_content" android:layout_height="wrap_content"
+                            android:text="—" android:textColor="@color/text_secondary" android:textSize="17sp" />
+                    </LinearLayout>
+                    <View android:layout_width="match_parent" android:layout_height="0.5dp" android:background="@color/separator" />
+        
+                    <LinearLayout android:layout_width="match_parent" android:layout_height="48dp"
+                        android:orientation="horizontal" android:gravity="center_vertical"
+                        android:paddingEnd="16dp">
+                        <TextView android:layout_width="0dp" android:layout_height="wrap_content"
+                            android:layout_weight="1" android:text="Initial deposit"
+                            android:textColor="@color/text_primary" android:textSize="17sp" />
+                        <TextView android:id="@+id/tvDeposit"
+                            android:layout_width="wrap_content" android:layout_height="wrap_content"
+                            android:text="—" android:textColor="@color/text_secondary" android:textSize="17sp" />
+                    </LinearLayout>
+                    <View android:layout_width="match_parent" android:layout_height="0.5dp" android:background="@color/separator" />
+        
+                    <LinearLayout android:layout_width="match_parent" android:layout_height="48dp"
+                        android:orientation="horizontal" android:gravity="center_vertical"
+                        android:paddingEnd="16dp">
+                        <TextView android:layout_width="0dp" android:layout_height="wrap_content"
+                            android:layout_weight="1" android:text="Total paid"
+                            android:textColor="@color/text_primary" android:textSize="17sp" />
+                        <TextView android:id="@+id/tvTotalPaid"
+                            android:layout_width="wrap_content" android:layout_height="wrap_content"
+                            android:text="—" android:textColor="@color/success" android:textSize="17sp" />
+                    </LinearLayout>
+                    <View android:layout_width="match_parent" android:layout_height="0.5dp" android:background="@color/separator" />
+        
+                    <LinearLayout android:layout_width="match_parent" android:layout_height="48dp"
+                        android:orientation="horizontal" android:gravity="center_vertical"
+                        android:paddingEnd="16dp">
+                        <TextView android:layout_width="0dp" android:layout_height="wrap_content"
+                            android:layout_weight="1" android:text="Next due date"
+                            android:textColor="@color/text_primary" android:textSize="17sp" />
+                        <TextView android:id="@+id/tvNextDue"
+                            android:layout_width="wrap_content" android:layout_height="wrap_content"
+                            android:text="—" android:textColor="@color/warning" android:textSize="17sp" />
+                    </LinearLayout>
+                </LinearLayout>
+        
+                <!-- Primary actions -->
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnUnlock"
+                    android:layout_width="match_parent" android:layout_height="50dp"
+                    android:text="Unlock phone" android:textSize="17sp"
+                    android:textAllCaps="false" android:fontFamily="sans-serif-medium"
+                    android:textColor="@color/on_primary"
+                    app:icon="@drawable/ic_lock_open" app:iconGravity="textStart" app:iconPadding="8dp"
+                    app:iconTint="@color/on_primary"
+                    app:backgroundTint="@color/primary" app:cornerRadius="14dp"
+                    android:stateListAnimator="@null" app:elevation="0dp"
+                    android:layout_marginBottom="10dp" />
+        
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnPayment"
+                    style="@style/Widget.MaterialComponents.Button"
+                    android:layout_width="match_parent" android:layout_height="50dp"
+                    android:text="Payment" android:textSize="17sp"
+                    android:textAllCaps="false" android:fontFamily="sans-serif-medium"
+                    android:textColor="@color/primary"
+                    app:icon="@drawable/ic_card" app:iconGravity="textStart" app:iconPadding="8dp"
+                    app:iconTint="@color/primary"
+                    app:backgroundTint="@color/surface" app:cornerRadius="14dp"
+                    android:stateListAnimator="@null" app:elevation="0dp"
+                    android:layout_marginBottom="24dp" />
+        
+                <!-- Call & message -->
+                <LinearLayout
+                    android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:orientation="horizontal" android:gravity="center"
+                    android:layout_marginBottom="12dp">
+        
+                    <LinearLayout android:id="@+id/btnCall"
+                        android:layout_width="0dp" android:layout_height="wrap_content"
+                        android:layout_weight="1" android:orientation="vertical" android:gravity="center"
+                        android:clickable="true" android:focusable="true"
+                        android:background="?attr/selectableItemBackgroundBorderless" android:padding="10dp">
+                        <ImageView
+                            android:layout_width="52dp" android:layout_height="52dp"
+                            android:background="@drawable/bg_icon_circle" android:padding="15dp"
+                            android:src="@drawable/ic_call" android:contentDescription="Call shop" />
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                            android:text="Call shop" android:textColor="@color/primary" android:textSize="12sp"
+                            android:layout_marginTop="6dp" />
+                    </LinearLayout>
+        
+                    <LinearLayout android:id="@+id/btnMessage"
+                        android:layout_width="0dp" android:layout_height="wrap_content"
+                        android:layout_weight="1" android:orientation="vertical" android:gravity="center"
+                        android:clickable="true" android:focusable="true"
+                        android:background="?attr/selectableItemBackgroundBorderless" android:padding="10dp">
+                        <ImageView
+                            android:layout_width="52dp" android:layout_height="52dp"
+                            android:background="@drawable/bg_icon_circle" android:padding="15dp"
+                            android:src="@drawable/ic_message" android:contentDescription="Message shop" />
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                            android:text="Message" android:textColor="@color/primary" android:textSize="12sp"
+                            android:layout_marginTop="6dp" />
+                    </LinearLayout>
+                </LinearLayout>
+        
+                <TextView android:id="@+id/tvFooter"
+                    android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:text="Syncing with your account…"
+                    android:textColor="@color/text_secondary" android:textSize="13sp" android:gravity="center"
+                    android:layout_marginTop="4dp" />
+        
+            </LinearLayout>
+        </ScrollView>
+
+    <ScrollView
+        android:id="@+id/pageGoogle"
+        android:visibility="gone"
+        android:layout_width="match_parent" android:layout_height="match_parent"
+        android:background="@color/bg_dark" android:fillViewport="true">
+        <LinearLayout
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:orientation="vertical" android:paddingHorizontal="16dp" android:paddingBottom="24dp">
+            <LinearLayout
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:orientation="vertical" android:layout_marginTop="28dp"
+                android:layout_marginBottom="16dp" android:paddingHorizontal="4dp">
+                <TextView
+                    android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:text="Google account" android:textColor="@color/text_primary"
+                    android:textSize="34sp" android:textStyle="bold" android:letterSpacing="-0.02" />
+                <TextView
+                    android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:text="Play Store, Gmail and more" android:textColor="@color/text_secondary" android:textSize="15sp" />
+            </LinearLayout>
 
             <LinearLayout
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:orientation="vertical">
-                <TextView
-                    android:layout_width="wrap_content" android:layout_height="wrap_content"
-                    android:text="MoneyMobile" android:textColor="@color/text_primary"
-                    android:textSize="34sp" android:textStyle="bold"
-                    android:letterSpacing="-0.02" />
-                <TextView
-                    android:layout_width="wrap_content" android:layout_height="wrap_content"
-                    android:text="Installment account" android:textColor="@color/text_secondary"
-                    android:textSize="15sp" />
-            </LinearLayout>
-
-            <TextView
-                android:id="@+id/tvStatusChip"
-                android:layout_width="wrap_content" android:layout_height="wrap_content"
-                android:background="@drawable/bg_status_chip"
-                android:backgroundTint="@color/tint_success"
-                android:text="● Active" android:textColor="@color/success"
-                android:textSize="13sp" android:fontFamily="sans-serif-medium"
-                android:paddingHorizontal="12dp" android:paddingVertical="6dp" />
-        </LinearLayout>
-
-        <!-- Account -->
-        <LinearLayout
-            android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:background="@drawable/bg_card" android:orientation="vertical"
-            android:paddingHorizontal="16dp" android:paddingVertical="14dp"
-            android:layout_marginBottom="20dp">
-
-            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-                android:text="Account holder" android:textColor="@color/text_secondary"
-                android:textSize="13sp" android:layout_marginBottom="4dp" />
-            <TextView android:id="@+id/tvCustomerName"
-                android:layout_width="wrap_content" android:layout_height="wrap_content"
-                android:text="—" android:textColor="@color/text_primary"
-                android:textSize="20sp" android:fontFamily="sans-serif-medium" />
-            <TextView android:id="@+id/tvDeviceModel"
-                android:layout_width="wrap_content" android:layout_height="wrap_content"
-                android:text="Registered device" android:textColor="@color/text_secondary"
-                android:textSize="15sp" android:layout_marginTop="2dp" />
-            <TextView android:id="@+id/tvAgreementLine"
-                android:layout_width="wrap_content" android:layout_height="wrap_content"
-                android:text="Connecting…"
-                android:textColor="@color/success" android:textSize="15sp"
-                android:layout_marginTop="10dp" />
-        </LinearLayout>
-
-        <!-- Remaining balance -->
-        <LinearLayout
-            android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:background="@drawable/bg_balance" android:orientation="vertical"
-            android:paddingHorizontal="16dp" android:paddingVertical="16dp"
-            android:layout_marginBottom="20dp">
-
-            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-                android:text="Remaining balance" android:textColor="@color/text_secondary"
-                android:textSize="13sp" />
-            <TextView android:id="@+id/tvRemainingBalance"
-                android:layout_width="wrap_content" android:layout_height="wrap_content"
-                android:text="—" android:textColor="@color/text_primary"
-                android:textSize="40sp" android:fontFamily="sans-serif-medium"
-                android:letterSpacing="-0.02"
-                android:layout_marginTop="2dp" android:layout_marginBottom="14dp" />
-
-            <com.google.android.material.progressindicator.LinearProgressIndicator
-                android:id="@+id/progressPaid"
                 android:layout_width="match_parent" android:layout_height="wrap_content"
-                android:progress="0"
-                app:trackThickness="6dp"
-                app:trackCornerRadius="3dp"
-                app:indicatorColor="@color/primary"
-                app:trackColor="@color/track"
-                android:layout_marginBottom="8dp" />
+                android:background="@drawable/bg_card" android:orientation="vertical"
+                android:paddingHorizontal="16dp" android:paddingVertical="16dp"
+                android:layout_marginBottom="20dp">
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:text="Use Google apps on this phone" android:textColor="@color/text_primary"
+                    android:textSize="20sp" android:fontFamily="sans-serif-medium" />
+                <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:text="Tap the button to create a free Gmail account. Chrome opens a Google search; tap Google's &quot;Create a Google Account&quot; result and finish every step in Chrome."
+                    android:textColor="@color/text_secondary" android:textSize="15sp" />
+            </LinearLayout>
 
-            <TextView android:id="@+id/tvPaidOfTotal"
-                android:layout_width="wrap_content" android:layout_height="wrap_content"
-                android:text="—"
+            <!-- One button: opens a normal Google search for "create new Gmail account" in Chrome. On a managed
+                 phone that is the way that works: the account is created fully in Chrome (MainTabs.openCreateAccount). -->
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnCreateGmail"
+                android:layout_width="match_parent" android:layout_height="50dp"
+                android:text="Create a new Gmail account" android:textSize="17sp"
+                android:textAllCaps="false" android:fontFamily="sans-serif-medium"
+                android:textColor="@color/on_primary"
+                app:backgroundTint="@color/primary" app:cornerRadius="14dp"
+                android:stateListAnimator="@null" app:elevation="0dp"
+                android:layout_marginBottom="10dp" />
+
+            <TextView android:id="@+id/tvGoogleLocked"
+                android:visibility="gone"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:gravity="center" android:textColor="@color/danger" android:textSize="15sp"
+                android:layout_marginBottom="10dp"
+                android:text="Gmail creation is turned off while this phone is locked. Make your payment to unlock it." />
+
+            <TextView android:id="@+id/tvGoogleStatus"
+                android:visibility="gone"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:gravity="center" android:textColor="@color/success" android:textSize="15sp"
+                android:layout_marginBottom="10dp" />
+
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_marginTop="14dp" android:layout_marginBottom="6dp" android:layout_marginStart="16dp"
+                android:text="HOW IT WORKS" android:textColor="@color/text_secondary" android:textSize="13sp" />
+            <LinearLayout
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:background="@drawable/bg_card" android:orientation="vertical"
+                android:paddingStart="16dp" android:layout_marginBottom="24dp">
+            <LinearLayout android:layout_width="match_parent" android:layout_height="52dp"
+                android:orientation="horizontal" android:gravity="center_vertical"
+                android:paddingEnd="16dp">
+                <TextView android:layout_width="28dp" android:layout_height="wrap_content"
+                    android:text="1" android:textColor="@color/primary"
+                    android:textSize="17sp" android:fontFamily="sans-serif-medium" />
+                <TextView android:layout_width="0dp" android:layout_height="wrap_content"
+                    android:layout_weight="1" android:text="Tap Create a new Gmail account (Chrome opens)"
+                    android:textColor="@color/text_primary" android:textSize="17sp" />
+            </LinearLayout>
+            <View android:layout_width="match_parent" android:layout_height="0.5dp" android:background="@color/separator" />
+            <LinearLayout android:layout_width="match_parent" android:layout_height="52dp"
+                android:orientation="horizontal" android:gravity="center_vertical"
+                android:paddingEnd="16dp">
+                <TextView android:layout_width="28dp" android:layout_height="wrap_content"
+                    android:text="2" android:textColor="@color/primary"
+                    android:textSize="17sp" android:fontFamily="sans-serif-medium" />
+                <TextView android:layout_width="0dp" android:layout_height="wrap_content"
+                    android:layout_weight="1" android:text="Open Google's Create a Google Account result"
+                    android:textColor="@color/text_primary" android:textSize="17sp" />
+            </LinearLayout>
+            <View android:layout_width="match_parent" android:layout_height="0.5dp" android:background="@color/separator" />
+            <LinearLayout android:layout_width="match_parent" android:layout_height="52dp"
+                android:orientation="horizontal" android:gravity="center_vertical"
+                android:paddingEnd="16dp">
+                <TextView android:layout_width="28dp" android:layout_height="wrap_content"
+                    android:text="3" android:textColor="@color/primary"
+                    android:textSize="17sp" android:fontFamily="sans-serif-medium" />
+                <TextView android:layout_width="0dp" android:layout_height="wrap_content"
+                    android:layout_weight="1" android:text="Finish every step in Chrome"
+                    android:textColor="@color/text_primary" android:textSize="17sp" />
+            </LinearLayout>
+            </LinearLayout>
+
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:paddingHorizontal="16dp"
+                android:text="You need an internet connection. You type your Google password only on Google's own screen, never inside MoneyMobile."
                 android:textColor="@color/text_secondary" android:textSize="13sp" />
         </LinearLayout>
+    </ScrollView>
 
-        <!-- Auto-lock deadline: shown only while a payment deadline is pending (works offline) -->
-        <LinearLayout
-            android:id="@+id/cardLockTime"
-            android:visibility="gone"
-            android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:background="@drawable/bg_card" android:orientation="vertical"
-            android:paddingHorizontal="16dp" android:paddingVertical="14dp"
-            android:layout_marginBottom="20dp">
-
-            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-                android:text="Phone will lock on" android:textColor="@color/text_secondary"
-                android:textSize="13sp" android:layout_marginBottom="4dp" />
-            <TextView android:id="@+id/tvLockTime"
-                android:layout_width="wrap_content" android:layout_height="wrap_content"
-                android:text="—" android:textColor="@color/warning"
-                android:textSize="20sp" android:fontFamily="sans-serif-medium" />
-            <TextView android:id="@+id/tvLockCountdown"
-                android:layout_width="wrap_content" android:layout_height="wrap_content"
-                android:text="—" android:textColor="@color/text_primary" android:textSize="15sp"
-                android:layout_marginTop="2dp" android:layout_marginBottom="8dp" />
-            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-                android:text="Make your payment before this time to keep your phone unlocked. This works even without internet."
-                android:textColor="@color/text_secondary" android:textSize="13sp" />
-        </LinearLayout>
-
-        <!-- Details: inset grouped list -->
+    <ScrollView
+        android:id="@+id/pageHelp"
+        android:visibility="gone"
+        android:layout_width="match_parent" android:layout_height="match_parent"
+        android:background="@color/bg_dark" android:fillViewport="true">
         <LinearLayout
             android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:background="@drawable/bg_card" android:orientation="vertical"
-            android:paddingStart="16dp" android:layout_marginBottom="24dp">
+            android:orientation="vertical" android:paddingHorizontal="16dp" android:paddingBottom="24dp">
+            <LinearLayout
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:orientation="vertical" android:layout_marginTop="28dp"
+                android:layout_marginBottom="16dp" android:paddingHorizontal="4dp">
+                <TextView
+                    android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:text="Help" android:textColor="@color/text_primary"
+                    android:textSize="34sp" android:textStyle="bold" android:letterSpacing="-0.02" />
+                <TextView
+                    android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:text="Contact the shop and phone details" android:textColor="@color/text_secondary" android:textSize="15sp" />
+            </LinearLayout>
 
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:text="CONTACT THE SHOP" android:textColor="@color/text_secondary" android:textSize="13sp"
+                android:layout_marginStart="16dp" android:layout_marginBottom="6dp" />
+            <LinearLayout
+                android:id="@+id/groupHelpContact"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:background="@drawable/bg_card" android:orientation="vertical"
+                android:paddingStart="16dp" android:layout_marginBottom="24dp">
+            <LinearLayout android:id="@+id/rowHelpCall"
+                android:layout_width="match_parent" android:layout_height="52dp"
+                android:orientation="horizontal" android:gravity="center_vertical"
+                android:clickable="true" android:focusable="true"
+                android:background="?attr/selectableItemBackground"
+                android:paddingEnd="12dp">
+                <ImageView android:layout_width="22dp" android:layout_height="22dp"
+                    android:src="@drawable/ic_call" android:importantForAccessibility="no" />
+                <TextView android:layout_width="0dp" android:layout_height="wrap_content"
+                    android:layout_weight="1" android:layout_marginStart="16dp" android:text="Call shop"
+                    android:contentDescription="Call the shop"
+                    android:textColor="@color/text_primary" android:textSize="17sp" />
+                <ImageView android:layout_width="20dp" android:layout_height="20dp"
+                    android:src="@drawable/ic_chevron" android:importantForAccessibility="no" />
+            </LinearLayout>
+            <View android:layout_width="match_parent" android:layout_height="0.5dp" android:background="@color/separator" android:layout_marginStart="38dp" />
+            <LinearLayout android:id="@+id/rowHelpMessage"
+                android:layout_width="match_parent" android:layout_height="52dp"
+                android:orientation="horizontal" android:gravity="center_vertical"
+                android:clickable="true" android:focusable="true"
+                android:background="?attr/selectableItemBackground"
+                android:paddingEnd="12dp">
+                <ImageView android:layout_width="22dp" android:layout_height="22dp"
+                    android:src="@drawable/ic_message" android:importantForAccessibility="no" />
+                <TextView android:layout_width="0dp" android:layout_height="wrap_content"
+                    android:layout_weight="1" android:layout_marginStart="16dp" android:text="Message shop"
+                    android:contentDescription="Send the shop a message"
+                    android:textColor="@color/text_primary" android:textSize="17sp" />
+                <ImageView android:layout_width="20dp" android:layout_height="20dp"
+                    android:src="@drawable/ic_chevron" android:importantForAccessibility="no" />
+            </LinearLayout>
+            </LinearLayout>
+
+            <TextView android:id="@+id/tvHelpNoPhone"
+                android:visibility="gone"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:paddingHorizontal="16dp" android:layout_marginBottom="24dp"
+                android:text="The shop's number is not on this phone yet. Connect to the internet and it will appear here."
+                android:textColor="@color/text_secondary" android:textSize="15sp" />
+
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:text="THIS PHONE" android:textColor="@color/text_secondary" android:textSize="13sp"
+                android:layout_marginStart="16dp" android:layout_marginBottom="6dp" />
+            <LinearLayout
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:background="@drawable/bg_card" android:orientation="vertical"
+                android:paddingStart="16dp" android:layout_marginBottom="24dp">
             <LinearLayout android:layout_width="match_parent" android:layout_height="48dp"
                 android:orientation="horizontal" android:gravity="center_vertical"
                 android:paddingEnd="16dp">
                 <TextView android:layout_width="0dp" android:layout_height="wrap_content"
-                    android:layout_weight="1" android:text="Total price"
+                    android:layout_weight="1" android:text="Phone"
                     android:textColor="@color/text_primary" android:textSize="17sp" />
-                <TextView android:id="@+id/tvTotalPrice"
+                <TextView android:id="@+id/tvHelpModel"
                     android:layout_width="wrap_content" android:layout_height="wrap_content"
                     android:text="—" android:textColor="@color/text_secondary" android:textSize="17sp" />
             </LinearLayout>
             <View android:layout_width="match_parent" android:layout_height="0.5dp" android:background="@color/separator" />
-
             <LinearLayout android:layout_width="match_parent" android:layout_height="48dp"
                 android:orientation="horizontal" android:gravity="center_vertical"
                 android:paddingEnd="16dp">
                 <TextView android:layout_width="0dp" android:layout_height="wrap_content"
-                    android:layout_weight="1" android:text="Initial deposit"
+                    android:layout_weight="1" android:text="App version"
                     android:textColor="@color/text_primary" android:textSize="17sp" />
-                <TextView android:id="@+id/tvDeposit"
+                <TextView android:id="@+id/tvHelpVersion"
                     android:layout_width="wrap_content" android:layout_height="wrap_content"
                     android:text="—" android:textColor="@color/text_secondary" android:textSize="17sp" />
             </LinearLayout>
             <View android:layout_width="match_parent" android:layout_height="0.5dp" android:background="@color/separator" />
-
             <LinearLayout android:layout_width="match_parent" android:layout_height="48dp"
                 android:orientation="horizontal" android:gravity="center_vertical"
                 android:paddingEnd="16dp">
                 <TextView android:layout_width="0dp" android:layout_height="wrap_content"
-                    android:layout_weight="1" android:text="Total paid"
+                    android:layout_weight="1" android:text="Management"
                     android:textColor="@color/text_primary" android:textSize="17sp" />
-                <TextView android:id="@+id/tvTotalPaid"
+                <TextView android:id="@+id/tvHelpManaged"
                     android:layout_width="wrap_content" android:layout_height="wrap_content"
-                    android:text="—" android:textColor="@color/success" android:textSize="17sp" />
+                    android:text="—" android:textColor="@color/text_secondary" android:textSize="17sp" />
             </LinearLayout>
-            <View android:layout_width="match_parent" android:layout_height="0.5dp" android:background="@color/separator" />
-
-            <LinearLayout android:layout_width="match_parent" android:layout_height="48dp"
-                android:orientation="horizontal" android:gravity="center_vertical"
-                android:paddingEnd="16dp">
-                <TextView android:layout_width="0dp" android:layout_height="wrap_content"
-                    android:layout_weight="1" android:text="Next due date"
-                    android:textColor="@color/text_primary" android:textSize="17sp" />
-                <TextView android:id="@+id/tvNextDue"
-                    android:layout_width="wrap_content" android:layout_height="wrap_content"
-                    android:text="—" android:textColor="@color/warning" android:textSize="17sp" />
             </LinearLayout>
-        </LinearLayout>
 
-        <!-- Primary actions -->
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/btnUnlock"
-            android:layout_width="match_parent" android:layout_height="50dp"
-            android:text="Unlock phone" android:textSize="17sp"
-            android:textAllCaps="false" android:fontFamily="sans-serif-medium"
-            android:textColor="@color/on_primary"
-            app:icon="@drawable/ic_lock_open" app:iconGravity="textStart" app:iconPadding="8dp"
-            app:iconTint="@color/on_primary"
-            app:backgroundTint="@color/primary" app:cornerRadius="14dp"
-            android:stateListAnimator="@null" app:elevation="0dp"
-            android:layout_marginBottom="10dp" />
-
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/btnPayment"
-            style="@style/Widget.MaterialComponents.Button"
-            android:layout_width="match_parent" android:layout_height="50dp"
-            android:text="Payment" android:textSize="17sp"
-            android:textAllCaps="false" android:fontFamily="sans-serif-medium"
-            android:textColor="@color/primary"
-            app:icon="@drawable/ic_card" app:iconGravity="textStart" app:iconPadding="8dp"
-            app:iconTint="@color/primary"
-            app:backgroundTint="@color/surface" app:cornerRadius="14dp"
-            android:stateListAnimator="@null" app:elevation="0dp"
-            android:layout_marginBottom="24dp" />
-
-        <!-- Call & message -->
-        <LinearLayout
-            android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:orientation="horizontal" android:gravity="center"
-            android:layout_marginBottom="12dp">
-
-            <LinearLayout android:id="@+id/btnCall"
-                android:layout_width="0dp" android:layout_height="wrap_content"
-                android:layout_weight="1" android:orientation="vertical" android:gravity="center"
+            <TextView android:id="@+id/tvHelpRelease"
+                android:visibility="gone"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:paddingHorizontal="16dp" android:paddingVertical="12dp" android:layout_marginBottom="24dp"
                 android:clickable="true" android:focusable="true"
-                android:background="?attr/selectableItemBackgroundBorderless" android:padding="10dp">
-                <ImageView
-                    android:layout_width="52dp" android:layout_height="52dp"
-                    android:background="@drawable/bg_icon_circle" android:padding="15dp"
-                    android:src="@drawable/ic_call" android:contentDescription="Call shop" />
-                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-                    android:text="Call shop" android:textColor="@color/primary" android:textSize="12sp"
-                    android:layout_marginTop="6dp" />
-            </LinearLayout>
-
-            <LinearLayout android:id="@+id/btnMessage"
-                android:layout_width="0dp" android:layout_height="wrap_content"
-                android:layout_weight="1" android:orientation="vertical" android:gravity="center"
-                android:clickable="true" android:focusable="true"
-                android:background="?attr/selectableItemBackgroundBorderless" android:padding="10dp">
-                <ImageView
-                    android:layout_width="52dp" android:layout_height="52dp"
-                    android:background="@drawable/bg_icon_circle" android:padding="15dp"
-                    android:src="@drawable/ic_message" android:contentDescription="Message shop" />
-                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-                    android:text="Message" android:textColor="@color/primary" android:textSize="12sp"
-                    android:layout_marginTop="6dp" />
-            </LinearLayout>
+                android:background="?attr/selectableItemBackground"
+                android:text="Shop: release with shop code"
+                android:textColor="@color/text_secondary" android:textSize="13sp" />
         </LinearLayout>
+    </ScrollView>
+    </FrameLayout>
 
-        <TextView android:id="@+id/tvFooter"
-            android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:text="Syncing with your account…"
-            android:textColor="@color/text_secondary" android:textSize="13sp" android:gravity="center"
-            android:layout_marginTop="4dp" />
-
+    <View android:layout_width="match_parent" android:layout_height="0.5dp" android:background="@color/separator" />
+    <LinearLayout
+        android:id="@+id/tabBar"
+        android:layout_width="match_parent" android:layout_height="56dp"
+        android:orientation="horizontal" android:background="@color/surface">
+        <LinearLayout android:id="@+id/tabHome"
+            android:layout_width="0dp" android:layout_height="match_parent"
+            android:layout_weight="1" android:orientation="vertical" android:gravity="center"
+            android:clickable="true" android:focusable="true"
+            android:background="?attr/selectableItemBackgroundBorderless">
+            <ImageView android:layout_width="26dp" android:layout_height="26dp"
+                android:src="@drawable/ic_tab_home" android:tint="@color/tab_tint"
+                android:duplicateParentState="true" android:importantForAccessibility="no" />
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:text="Home" android:textSize="10sp" android:fontFamily="sans-serif-medium"
+                android:textColor="@color/tab_tint" android:duplicateParentState="true"
+                android:layout_marginTop="2dp" />
+        </LinearLayout>
+        <LinearLayout android:id="@+id/tabGoogle"
+            android:layout_width="0dp" android:layout_height="match_parent"
+            android:layout_weight="1" android:orientation="vertical" android:gravity="center"
+            android:clickable="true" android:focusable="true"
+            android:background="?attr/selectableItemBackgroundBorderless">
+            <ImageView android:layout_width="26dp" android:layout_height="26dp"
+                android:src="@drawable/ic_tab_account" android:tint="@color/tab_tint"
+                android:duplicateParentState="true" android:importantForAccessibility="no" />
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:text="Google" android:textSize="10sp" android:fontFamily="sans-serif-medium"
+                android:textColor="@color/tab_tint" android:duplicateParentState="true"
+                android:layout_marginTop="2dp" />
+        </LinearLayout>
+        <LinearLayout android:id="@+id/tabHelp"
+            android:layout_width="0dp" android:layout_height="match_parent"
+            android:layout_weight="1" android:orientation="vertical" android:gravity="center"
+            android:clickable="true" android:focusable="true"
+            android:background="?attr/selectableItemBackgroundBorderless">
+            <ImageView android:layout_width="26dp" android:layout_height="26dp"
+                android:src="@drawable/ic_tab_help" android:tint="@color/tab_tint"
+                android:duplicateParentState="true" android:importantForAccessibility="no" />
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:text="Help" android:textSize="10sp" android:fontFamily="sans-serif-medium"
+                android:textColor="@color/tab_tint" android:duplicateParentState="true"
+                android:layout_marginTop="2dp" />
+        </LinearLayout>
     </LinearLayout>
-</ScrollView>
+</LinearLayout>

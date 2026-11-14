@@ -19,3 +19,7 @@ google-services.json
 .removed-*/
 _to_delete/
 .DS_Store
+.mm-app-update.tgz
+
+# Real per-shop setup config (contains the shop secret)
+scripts/config.txt

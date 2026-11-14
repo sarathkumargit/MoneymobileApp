@@ -27,8 +27,10 @@ object DeviceInfoCollector {
         @Suppress("DEPRECATION")
         wm.defaultDisplay.getRealMetrics(metrics)
 
+        val (imei1, imei2) = imeis(context)
         return DeviceInfo(
-            imei = safeGet { tm.imei },
+            imei = imei1,
+            imei2 = imei2,
             brand = Build.MANUFACTURER,
             model = Build.MODEL,
             androidVersion = Build.VERSION.RELEASE,
@@ -62,6 +64,26 @@ object DeviceInfoCollector {
             verified.equals("green", true) || flashLocked == "1" || vbmeta.equals("locked", true) -> "locked"
             else -> "unknown"
         }
+    }
+
+    /**
+     * Both IMEIs (slot 1, slot 2). As Device Owner the app first grants itself the phone-state
+     * permission: without it Android returns no IMEI, which is how a Xiaomi set up without
+     * `adb install -g` registered with no IMEI and could not be matched to its phone record.
+     */
+    fun imeis(context: Context): Pair<String?, String?> {
+        try {
+            val dpc = com.moneymobile.installment.admin.DevicePolicyController(context)
+            if (dpc.isDeviceOwner) dpc.grantPhoneStatePermissions()
+        } catch (e: Exception) { }
+        val tm = context.getSystemService(Context.TELEPHONY_SERVICE) as TelephonyManager
+        fun clean(v: String?): String? = v?.filter { it.isDigit() }?.takeIf { it.length in 14..16 }
+        @Suppress("DEPRECATION")
+        val first = clean(safeGet { tm.getImei(0) }) ?: clean(safeGet { tm.imei }) ?: clean(safeGet { tm.getDeviceId(0) })
+        val count = safeGet { tm.phoneCount } ?: 1
+        @Suppress("DEPRECATION")
+        val second = if (count > 1) (clean(safeGet { tm.getImei(1) }) ?: clean(safeGet { tm.getDeviceId(1) })) else null
+        return first to second?.takeIf { it != first }
     }
 
     fun getSimIccid(context: Context): String? {

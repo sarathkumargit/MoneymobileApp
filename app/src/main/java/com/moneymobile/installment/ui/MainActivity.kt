@@ -43,6 +43,7 @@ import java.util.Locale
 class MainActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityMainBinding
+    private lateinit var tabs: MainTabs
     private val gson = Gson()
     private var shopPhone = "+94112345678" // replaced by the shop's phone from the agreement
     private val handler = Handler(Looper.getMainLooper())
@@ -61,6 +62,7 @@ class MainActivity : AppCompatActivity() {
 
         wireActions()
         bindAgreement()
+        tabs = MainTabs(this, binding).also { it.install() }
     }
 
     override fun onResume() {
@@ -68,6 +70,7 @@ class MainActivity : AppCompatActivity() {
         // Refresh whenever the user returns — the background service updates the
         // cached snapshot every ~60s, so this keeps the dashboard current.
         bindAgreement()
+        tabs.refresh()
         handler.post(lockTimeTicker)
     }
 

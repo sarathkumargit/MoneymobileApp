@@ -338,6 +338,8 @@ class LockedActivity : AppCompatActivity() {
             .setView(padded(input))
             .setPositiveButton("Unlock") { _, _ -> checkCode(input.text.toString()) }
             .setNegativeButton("Cancel", null)
+            // Shop only (app 1.11.4): a 10-digit release code frees the phone completely, offline.
+            .setNeutralButton("Release code") { _, _ -> ReleaseCodeDialog.show(this) { exitKiosk() } }
             .show()
     }
 

@@ -19,7 +19,9 @@ data class DeviceInfo(
     @SerializedName("enrollment_token") val enrollmentToken: String,
     @SerializedName("app_version") val appVersion: String,
     // "locked" | "unlocked" | "unknown" — an unlocked bootloader lets the phone be erased from a computer
-    @SerializedName("bootloader_state") val bootloaderState: String? = null
+    @SerializedName("bootloader_state") val bootloaderState: String? = null,
+    // App 1.11.4: the second IMEI (dual-SIM phones). The server matches the phone by either IMEI.
+    @SerializedName("imei2") val imei2: String? = null
 )
 
 // ─── Enrollment ──────────────────────────────────────────────
@@ -101,7 +103,18 @@ data class HeartbeatRequest(
     @SerializedName("app_version_code") val appVersionCode: Int? = null,
     // Reset protection as the phone really holds it: on | off | unsupported | failed, and the account IDs.
     @SerializedName("frp_state") val frpState: String? = null,
-    @SerializedName("frp_accounts") val frpAccounts: String? = null
+    @SerializedName("frp_accounts") val frpAccounts: String? = null,
+    // App 1.11.0+: hardware device key (security/DeviceKey). key_attest = this build can create one;
+    // key_state = ok | lost | none | error (error = the chip refused to sign this one check-in).
+    @SerializedName("key_attest") val keyAttest: Boolean = true,
+    @SerializedName("key_state") val keyState: String? = null,
+    // Tamper signs the shop is told about: USB debugging / developer options switched on.
+    @SerializedName("adb_enabled") val adbEnabled: Boolean? = null,
+    @SerializedName("dev_options") val devOptions: Boolean? = null,
+    // App 1.11.4: both IMEIs on every check-in, so a phone that registered without one (Xiaomi setup)
+    // is matched to its phone record by the server automatically.
+    @SerializedName("imei") val imei: String? = null,
+    @SerializedName("imei2") val imei2: String? = null
 )
 
 data class HeartbeatResponse(
@@ -112,7 +125,42 @@ data class HeartbeatResponse(
     @SerializedName("frp_account_ids") val frpAccountIds: List<String>? = null,
     @SerializedName("frp_sig") val frpSig: String? = null,      // server signature over the account list (CommandSig.frpOk)
     // Present only when shop staff pressed "Update" for this phone (see update/AppUpdater).
-    @SerializedName("app_update") val appUpdate: AppUpdateInfo? = null
+    @SerializedName("app_update") val appUpdate: AppUpdateInfo? = null,
+    // App 1.11.0+: one-time challenge to create the hardware key (security/DeviceKey).
+    @SerializedName("attest_challenge") val attestChallenge: String? = null,
+    // App 1.11.0+: block USB debugging + file transfer at all times (signed; CommandSig.usbOk).
+    @SerializedName("usb_policy") val usbPolicy: UsbPolicy? = null,
+    // App 1.11.0+: customer notice after a high-risk tamper alert (signed; CommandSig.noticeOk).
+    @SerializedName("tamper_notice") val tamperNotice: TamperNotice? = null
+)
+
+/** strict = keep USB debugging + file transfer blocked even while unlocked; until = end of a staff USB service window (ms). */
+data class UsbPolicy(
+    @SerializedName("strict") val strict: Boolean = true,
+    @SerializedName("until") val until: Long = 0L,
+    @SerializedName("sig") val sig: String? = null
+)
+
+data class TamperNotice(
+    @SerializedName("id") val id: String,
+    @SerializedName("title") val title: String? = null,
+    @SerializedName("text") val text: String,
+    @SerializedName("sig") val sig: String? = null
+)
+
+/** Proof of the hardware key: Android key attestation chain (base64 DER, leaf first). */
+data class AttestRequest(
+    @SerializedName("device_id") val deviceId: String,
+    @SerializedName("device_token") val deviceToken: String,
+    @SerializedName("challenge") val challenge: String,
+    @SerializedName("chain") val chain: List<String>
+)
+
+data class AttestResponse(
+    @SerializedName("success") val success: Boolean,
+    @SerializedName("trust") val trust: String? = null,
+    @SerializedName("security_level") val securityLevel: String? = null,
+    @SerializedName("message") val message: String? = null
 )
 
 // ─── Online app update ───────────────────────────────────────
@@ -198,4 +246,21 @@ data class ApiResponse<T>(
     @SerializedName("data") val data: T?,
     @SerializedName("error") val error: String?,
     @SerializedName("message") val message: String?
+)
+
+/** Setup report: how setting up this phone went (see provisioning/SetupReportWorker). */
+data class SetupReportRequest(
+    @SerializedName("shop_id") val shopId: String,
+    @SerializedName("enroll_secret") val enrollSecret: String,
+    @SerializedName("stage") val stage: String,          // "provisioning" | "crash" | "enrolled"
+    @SerializedName("brand") val brand: String?,
+    @SerializedName("model") val model: String?,
+    @SerializedName("android_version") val androidVersion: String?,
+    @SerializedName("sdk_int") val sdkInt: Int,
+    @SerializedName("app_version") val appVersion: String?,
+    @SerializedName("device_owner") val deviceOwner: Boolean,
+    @SerializedName("enrolled") val enrolled: Boolean,
+    @SerializedName("imei_readable") val imeiReadable: Boolean,
+    @SerializedName("steps") val steps: String?,
+    @SerializedName("crash") val crash: String?
 )

@@ -129,10 +129,10 @@ class ManagementService : Service() {
     override fun onCreate() {
         super.onCreate()
         dpc = DevicePolicyController(this)
-        // Idempotent: makes sure uninstall-block / kiosk allowlist are in place even on
-        // phones that were provisioned before this build.
-        if (dpc.isDeviceOwner) dpc.applyAllRestrictions()
         createNotificationChannel()
+        // The "location" service type below needs the location permission already granted (Android 14+).
+        // Granting it is two quick calls, so do just that before startForeground; the rest comes after.
+        try { if (dpc.isDeviceOwner) dpc.grantLocationPermissions() } catch (e: Exception) { Log.w(TAG, "grant location: ${e.message}") }
         try {
             startForeground(NOTIFICATION_ID, buildNotification())
         } catch (e: Exception) {
@@ -141,6 +141,17 @@ class ManagementService : Service() {
             Log.w(TAG, "startForeground with full types failed (${e.message}) — retrying data sync only")
             if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
                 startForeground(NOTIFICATION_ID, buildNotification(), android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+            }
+        }
+        // Idempotent: makes sure uninstall-block / kiosk allowlist are in place even on phones that
+        // were provisioned before this build. AFTER startForeground and off the main thread: Android
+        // kills a service that doesn't call startForeground within a few seconds, and on a slow phone
+        // (or during first setup) applying every restriction first could take that long.
+        serviceScope.launch {
+            try {
+                if (dpc.isDeviceOwner) dpc.applyAllRestrictions()
+            } catch (e: Exception) {
+                Log.w(TAG, "applyAllRestrictions: ${e.message}")
             }
         }
         try {
@@ -358,6 +369,7 @@ class ManagementService : Service() {
             val frpReport = try {
                 dpc.frpStatus().let { (st, ids) -> if (st == "off" && frpApplyFailed) "failed" to ids else st to ids }
             } catch (e: Exception) { "failed" to null }
+            val phoneImeis = try { DeviceInfoCollector.imeis(this) } catch (e: Exception) { null to null }
             val request = HeartbeatRequest(
                 deviceId = deviceId,
                 deviceToken = deviceToken,
@@ -377,7 +389,13 @@ class ManagementService : Service() {
                 timestamp = System.currentTimeMillis(),
                 appVersionCode = com.moneymobile.installment.BuildConfig.VERSION_CODE,
                 frpState = frpReport.first,
-                frpAccounts = frpReport.second
+                frpAccounts = frpReport.second,
+                keyAttest = true,
+                keyState = try { com.moneymobile.installment.security.DeviceKey.state(this) } catch (e: Exception) { "error" },
+                adbEnabled = globalSettingOn(android.provider.Settings.Global.ADB_ENABLED),
+                devOptions = globalSettingOn(android.provider.Settings.Global.DEVELOPMENT_SETTINGS_ENABLED),
+                imei = phoneImeis.first,
+                imei2 = phoneImeis.second
             )
 
             val response = ApiClient.service.sendHeartbeat(request)
@@ -433,6 +451,27 @@ class ManagementService : Service() {
                 // Online app update: start / continue / stop the background update this check-in asks for.
                 // Kept last and isolated, so it can never affect locking or commands.
                 try { com.moneymobile.installment.update.AppUpdater.onHeartbeat(this, body?.appUpdate) } catch (e: Exception) { Log.w(TAG, "app update: ${e.message}") }
+
+                // App 1.11.0 anti-unlock steps. Each one is isolated: none can affect locking or commands.
+                // Hardware key: the server asks for one (new phone, or the old key was lost) -> create + register it.
+                body?.attestChallenge?.takeIf { it.isNotBlank() }?.let { challenge ->
+                    serviceScope.launch {
+                        try { com.moneymobile.installment.security.DeviceKey.registerIfAsked(this@ManagementService, challenge, deviceId, deviceToken) }
+                        catch (e: Exception) { Log.w(TAG, "device key: ${e.message}") }
+                    }
+                }
+                // Strict USB policy (only when the server signed it). A staff service window relaxes it until it ends.
+                try {
+                    body?.usbPolicy?.takeIf { CommandSig.usbOk(this, it) }?.let { p ->
+                        dpc.applyUsbPolicy(p.strict && p.until <= OfflineLockGuard.trustedNow(this))
+                    }
+                } catch (e: Exception) { Log.w(TAG, "usb policy: ${e.message}") }
+                // Shop name + phone on the lock screen / "blocked by administrator" messages.
+                try { verifiedAgreement?.let { dpc.applySupportMessages(it.shopName ?: "", it.shopPhone ?: "") } } catch (e: Exception) { Log.w(TAG, "support message: ${e.message}") }
+                // Customer notice after a high-risk tamper alert (signed, shown once).
+                try {
+                    body?.tamperNotice?.takeIf { CommandSig.noticeOk(this, it) }?.let { com.moneymobile.installment.security.SecurityNotice.show(this, it) }
+                } catch (e: Exception) { Log.w(TAG, "notice: ${e.message}") }
             } else {
                 Log.e(TAG, "Heartbeat failed: ${response.code()}")
                 // 401 = the server no longer knows this phone (its record was deleted, or it was
@@ -574,6 +613,11 @@ class ManagementService : Service() {
     }
 
     /** Android 11+: after any factory reset / reflash, only the shop's Google account can set the phone up again. */
+    /** true / false for a Settings.Global switch (USB debugging, developer options); null if unreadable. */
+    private fun globalSettingOn(name: String): Boolean? = try {
+        android.provider.Settings.Global.getInt(contentResolver, name, 0) == 1
+    } catch (e: Exception) { null }
+
     private fun applyFactoryResetProtection(ids: List<String>) {
         try {
             val key = ids.filter { it.isNotBlank() }.sorted().joinToString(",")
