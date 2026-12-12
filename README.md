@@ -8,10 +8,12 @@ Part of the Android Installment Management & Device Control System.
 
 - Installs as **Device Owner** via ADB during the sales process
 - **Cannot be uninstalled** by the customer (enforced by Android OS)
-- **Blocks SIM changes** — customer cannot swap their SIM card
-- Sends **heartbeat every 4 hours** to the backend with device status
-- Detects **SIM change attempts** and reports them to the server
-- **Locks the device** when a payment becomes overdue (on command from backend)
+- **Checks in with the server about every 60 seconds** with device status, and right away whenever a
+  network comes up
+- **Detects SIM removal or swap** and locks the phone at once, then reports it to the server. SIM changes
+  are not blocked: the customer's own SIM data must keep working.
+- **Locks the device** when a payment becomes overdue — on command from the server, or by itself at the
+  payment deadline with no internet (see "Offline overdue lock" below)
 - **Restores access** automatically after payment is confirmed
 
 ---
@@ -20,46 +22,34 @@ Part of the Android Installment Management & Device Control System.
 
 ```
 app/src/main/java/com/moneymobile/installment/
-├── admin/
-│   ├── DeviceAdminReceiver.kt      ← Android Device Admin entry point
-│   └── DevicePolicyController.kt  ← All restriction/unlock methods
-├── api/
-│   ├── ApiClient.kt               ← Retrofit HTTP client
-│   └── ApiService.kt              ← API endpoint definitions
-├── enrollment/
-│   └── EnrollmentRepository.kt    ← Handles device registration with backend
-├── model/
-│   └── Models.kt                  ← All data classes
-├── monitor/
-│   ├── BootReceiver.kt            ← Starts service on device boot
-│   └── SimChangeReceiver.kt       ← Detects SIM card changes
-├── service/
-│   ├── ManagementService.kt       ← Foreground service (always running)
-│   └── HeartbeatWorker.kt         ← WorkManager job (4-hour heartbeat)
-├── ui/
-│   ├── SplashActivity.kt          ← Entry point / routing
-│   ├── EnrollmentActivity.kt      ← Staff enrollment screen
-│   ├── MainActivity.kt            ← Device status dashboard
-│   └── LockedActivity.kt          ← Shown when device is restricted
-└── util/
-    ├── AppPreferences.kt          ← Encrypted local storage
-    └── DeviceInfoCollector.kt     ← Reads IMEI, SIM, battery, etc.
+├── MoneyMobileApp.kt              ← Application: API client init + crash reporter
+├── admin/                         ← Device Admin receiver + DevicePolicyController (all restrictions, kiosk lock/unlock)
+├── api/                           ← Retrofit client (ApiClient) and endpoints (ApiService)
+├── enrollment/                    ← Registration with the server
+├── model/                         ← Request / response data classes (Models.kt)
+├── monitor/                       ← Boot, app-updated, SIM and deadline-alarm receivers; SimWatcher
+├── provisioning/                  ← QR provisioning + token-free auto-registration and setup reports
+├── security/                      ← Hardware device key, signed check-ins, tamper notice (1.11.0)
+├── service/                       ← ManagementService (foreground, always running), HeartbeatWorker, FCM
+├── ui/                            ← Splash, enrollment, dashboard + tabs, lock screen, release-code dialog
+├── update/                        ← Online self-update (1.10.0)
+└── util/                          ← Encrypted prefs, signature checks, offline lock / unlock / release, device info
 
 scripts/
-├── enroll_device.bat              ← Windows enrollment script
-└── enroll_device.sh               ← Mac/Linux enrollment script
+├── setup-windows.bat              ← Windows setup file (new phone: install + Device Owner + register; set-up phone: update app)
+├── setup-mac.command              ← Mac setup file (same)
+├── config.example.txt             ← Template for config.txt (shop id + secret; the real one is not in git)
+└── README.txt                     ← Phone checklist shipped with the setup kit
 ```
 
 ---
 
 ## Setup Instructions
 
-### 1. Configure Backend URL
+### 1. Server address
 
-Edit `app/build.gradle.kts`:
-```kotlin
-buildConfigField("String", "BASE_URL", "\"https://your-backend.com/api\"")
-```
+`app/build.gradle.kts` sets `BASE_URL`: a LAN address for debug builds and the live website for release
+builds. The setup file can override it per phone with `SERVER_URL` in `config.txt`.
 
 ### 2. Build the APK
 
@@ -67,38 +57,33 @@ buildConfigField("String", "BASE_URL", "\"https://your-backend.com/api\"")
 ./gradlew assembleRelease
 ```
 
-Copy the output APK to `scripts/MoneyMobile.apk`.
+On the build Mac, double-click `publish-app.command` instead: it builds the release APK, copies it to
+`scripts/MoneyMobile.apk`, and puts it plus the setup files in the website's `setup-kit/` (Install App
+page). Release builds must be signed with the same key as earlier builds — see v1.10.0 below.
 
-### 3. Enroll a Device (Sales Workflow)
+### 3. Set up a phone (sales workflow)
 
-**Before running the script:**
-- Factory reset the device
-- Enable USB Debugging (Settings → Developer Options → USB Debugging)
-- Do NOT sign into any Google account
-- Connect device via USB
+The full phone checklist (brand-specific steps included) is in `scripts/README.txt`. In short:
+- Factory reset the phone, finish the welcome screens, and add NO Google or Samsung account
+- Turn on Developer options → USB debugging, connect to Wi-Fi, put the customer's SIM in
+- Download `config.txt` for the shop from the website (Settings → Device setup) and keep it next to the
+  setup file and `MoneyMobile.apk`
+- Connect the phone by USB and run `scripts/setup-windows.bat` (Windows) or `scripts/setup-mac.command` (Mac)
 
-**Windows:**
-```
-Double-click scripts/enroll_device.bat
-```
+On a new phone the setup file:
+1. Installs the APK
+2. Sets the app as Device Owner
+3. Opens the enrollment screen with the shop id + secret from `config.txt`
+4. The phone registers itself to the shop — no token to type
 
-**Mac/Linux:**
-```bash
-cd scripts
-./enroll_device.sh
-```
-
-The script will:
-1. Install the APK
-2. Set the app as Device Owner
-3. Open the enrollment screen on the device
-4. Staff enters the enrollment token from the web dashboard
+On a phone that is already set up it only updates the app; customer and lock status stay the same.
 
 ### 4. What Happens After Enrollment
 
 - App runs silently in the background (foreground service, low-priority notification)
-- Sends heartbeat every 4 hours
-- Backend can send `LOCK_DEVICE` or `UNLOCK_DEVICE` commands
+- Checks in about every 60 seconds; a WorkManager job restarts the service every 4 hours if it was killed
+- Backend can send `LOCK_DEVICE`, `UNLOCK_DEVICE` or `RELEASE_DEVICE` commands; lock and unlock also
+  arrive by Firebase push. Commands and lock state are only applied when the server's signature checks out.
 - If device goes offline, commands are queued and executed on reconnect
 - **Offline overdue lock:** the server sends the payment deadline (`overdue_lock_at`) and its clock
   (`server_time`) with every heartbeat. `util/OfflineLockGuard.kt` keeps them, and a deadline alarm +
@@ -116,11 +101,15 @@ The script will:
 
 | Endpoint | Method | Description |
 |----------|--------|-------------|
-| `/api/devices/enroll` | POST | Register device |
-| `/api/devices/heartbeat` | POST | Status ping + receive commands |
-| `/api/devices/security-event` | POST | SIM change / tamper reports |
+| `/api/devices/enroll` | POST | Register device with an enrollment token (manual entry) |
+| `/api/devices/auto-enroll` | POST | Register device by IMEI + shop secret (setup file / QR) |
+| `/api/devices/heartbeat` | POST | Status ping + receive lock state and commands |
+| `/api/devices/security-event` | POST | SIM change / tamper reports, offline unlock / release codes used |
 | `/api/devices/command-ack` | POST | Confirm command executed |
-| `/api/devices/:id/commands` | GET | Poll for pending commands |
+| `/api/devices/unlock-request` | POST | Customer taps "Request unlock" |
+| `/api/devices/app-update` | POST | Progress of an online app update |
+| `/api/devices/setup-report` | POST | How setup went (steps + any crash) |
+| `/api/devices/attest` | POST | Register the hardware device key (1.11.0) |
 
 ---
 
@@ -134,9 +123,9 @@ The script will:
 
 ## Notes
 
-- SIM lock (`DISALLOW_SIM_GLOBALLY`) requires Android 9+ on most devices
 - Factory reset block requires Device Owner privileges
-- Device Owner can only be set ONCE. Remove it only with full factory reset.
+- Device Owner can only be set on a phone with no accounts. Only Release (from the website), an offline
+  release code (v1.11.4) or a factory reset removes it.
 
 ## v1.7.0 — Apple-style interface
 Screens follow Apple's Human Interface Guidelines: system Light/Dark (follows the phone), inset grouped

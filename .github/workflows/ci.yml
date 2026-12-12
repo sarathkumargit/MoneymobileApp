@@ -1,0 +1,110 @@
+name: CI
+
+on:
+  # Pull requests into any branch: main, feature branches (from their sub-branches), release and hotfix branches.
+  pull_request:
+  push:
+    branches: [main, 'release/**', 'hotfix/**']
+    tags: ['v*']
+  workflow_dispatch:
+
+# A newer push to the same branch or pull request cancels the run still in progress.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  commit-messages:
+    name: Commit messages
+    if: github.event_name == 'pull_request' && github.event.pull_request.user.type != 'Bot'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # full history, so every commit in the pull request is available
+      - name: 'Check <type>: <short summary>'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: bash .github/scripts/check-commit-messages.sh "$BASE_SHA" "$HEAD_SHA"
+
+  repo-checks:
+    name: Secrets and version
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: No secrets, personal files or build outputs committed
+        run: bash .github/scripts/check-forbidden-files.sh
+      - name: Version rules
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          git fetch --no-tags --depth=1 origin "$BASE_SHA"
+          bash .github/scripts/check-version-bump.sh "$BASE_SHA" "$BASE_REF"
+      - name: Release tag matches versionName
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          TAG: ${{ github.ref_name }}
+        run: bash .github/scripts/check-version-bump.sh --tag "$TAG"
+
+  build:
+    name: Build and lint
+    # A tag marks a commit that was already built and checked on its release branch.
+    if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      # Caches Gradle and checks that gradle-wrapper.jar is the genuine one.
+      - uses: gradle/actions/setup-gradle@v6
+
+      # app/google-services.json is not in git. The build only needs a file of the right shape, so CI uses a
+      # placeholder for this package. APKs built here can't use Firebase and are never published.
+      - name: Placeholder Firebase config
+        run: |
+          cat > app/google-services.json <<'EOF'
+          {
+            "project_info": {
+              "project_number": "000000000000",
+              "project_id": "moneymobile-ci-placeholder",
+              "storage_bucket": "moneymobile-ci-placeholder.appspot.com"
+            },
+            "client": [
+              {
+                "client_info": {
+                  "mobilesdk_app_id": "1:000000000000:android:0000000000000000",
+                  "android_client_info": { "package_name": "com.moneymobile.installment" }
+                },
+                "oauth_client": [],
+                "api_key": [{ "current_key": "ci-placeholder-not-a-real-key" }],
+                "services": { "appinvite_service": { "other_platform_oauth_client": [] } }
+              }
+            ],
+            "configuration_version": "1"
+          }
+          EOF
+
+      # gradle.properties points org.gradle.java.home at the build Mac's JDK; use the runner's JDK instead.
+      # Lint fails only on issues that are not in app/lint-baseline.xml.
+      - name: Build debug APK and run lint
+        run: ./gradlew "-Dorg.gradle.java.home=$JAVA_HOME" assembleDebug lintDebug --continue
+
+      - name: Upload lint report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: lint-report
+          path: app/build/reports/lint-results-debug.*
+          if-no-files-found: ignore
+          retention-days: 14
