@@ -3,7 +3,7 @@
 # `git add`, but not out of `git add -f` (scripts/config.txt, which holds the shop secret, was once committed).
 set -euo pipefail
 
-pattern='(^|/)google-services\.json$|^scripts/config\.txt$|(^|/)local\.properties$|(^|/)CLAUDE\.local\.md$|\.(jks|keystore|apk|aab)$'
+pattern='(^|/)google-services\.json$|^scripts/config\.txt$|(^|/)local\.properties$|(^|/)CLAUDE\.local\.md$|(^|/)\.claude/settings\.local\.json$|\.(jks|keystore|apk|aab)$'
 
 found=$(git ls-files | grep -E "$pattern" || true)
 if [[ -n "$found" ]]; then

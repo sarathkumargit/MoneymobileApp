@@ -24,5 +24,7 @@ _to_delete/
 # Real per-shop setup config (contains the shop secret)
 scripts/config.txt
 
-# Personal Claude Code instructions for one developer's checkout (project-wide ones are in CLAUDE.md)
+# Personal Claude Code instructions and settings for one developer's checkout
+# (project-wide ones are CLAUDE.md and .claude/skills/, which are committed)
 CLAUDE.local.md
+.claude/settings.local.json

@@ -75,6 +75,23 @@ If a commit needs more explanation, leave a blank line after the summary and wri
 - Delete the branch after merging: sub-branches once they are in the feature branch, the feature branch once it is
   in `main`.
 
+### `/pr-review` in Claude Code
+
+The repo includes a Claude Code skill for reviewers ([.claude/skills/pr-review](.claude/skills/pr-review/SKILL.md)).
+In Claude Code, opened in this repo, run:
+
+```
+/pr-review 42
+```
+
+It reads the pull request with the GitHub CLI (`gh`, logged in to an account that can see the repo), checks it
+against this project's rules ([checklist.md](.claude/skills/pr-review/checklist.md)) and for bugs, and drafts a
+review with Blocking / Should fix / Nit findings and a recommendation. It changes nothing. It posts the review as a
+comment only if you ask it to, and approves only if you explicitly say so. You are still the reviewer: read the
+change yourself before approving.
+
+When a project rule changes, update `checklist.md` in the same pull request.
+
 ## Setting up the build
 
 You need JDK 17 and the Android SDK (compileSdk 34).
@@ -108,7 +125,7 @@ checks the code. `ci.yml` also runs on pushes to `main`, `release/*` and `hotfix
 | **Branch name** | A branch name that breaks the rules above; a sub-branch whose pull request doesn't go into its feature branch; a release or hotfix branch whose pull request doesn't go into `main`; a `feat` or `refactor` branch going into a release or hotfix branch (they are frozen: only `fix`, `docs` and `chore`). A valid name with someone else's GitHub id on a feature branch only gives a warning. |
 | **PR title** | A title that doesn't match `<type>: <short summary>`. |
 | **Commit messages** | A commit in the pull request that doesn't match `<type>: <short summary>`. Merge commits and `git revert` commits are skipped. |
-| **Secrets and version** | A tracked `google-services.json`, `scripts/config.txt`, `local.properties`, `CLAUDE.local.md`, keystore or APK. On pull requests: `versionCode` going down, `versionName` changing without `versionCode` going up, or a pull request into `release/X.Y.Z` / `hotfix/X.Y.Z` that leaves `versionName` at anything other than `X.Y.Z`. On a release tag: a tag `vX.Y.Z` on a commit whose `versionName` isn't `X.Y.Z`. |
+| **Secrets and version** | A tracked `google-services.json`, `scripts/config.txt`, `local.properties`, `CLAUDE.local.md`, `.claude/settings.local.json`, keystore or APK. On pull requests: `versionCode` going down, `versionName` changing without `versionCode` going up, or a pull request into `release/X.Y.Z` / `hotfix/X.Y.Z` that leaves `versionName` at anything other than `X.Y.Z`. On a release tag: a tag `vX.Y.Z` on a commit whose `versionName` isn't `X.Y.Z`. |
 | **Build and lint** | `./gradlew assembleDebug lintDebug` failing. You can download the lint report from the run's artifacts. |
 
 CI builds with a placeholder `google-services.json`, so the APKs it builds can't use Firebase and must never be published.

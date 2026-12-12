@@ -99,5 +99,6 @@ Full rules are in `CONTRIBUTING.md`; CI enforces most of them.
   - `<github-id>` is the user's GitHub username (see `CLAUDE.local.md`).
 - **Commit messages and PR titles** are `<type>: <short summary>` with the same types (e.g. `fix: re-sync trusted clock after reboot`).
 - **Every change goes in through a PR** that needs a peer review (an approval from another developer) and is merged with **Squash and merge**. Never push directly to `main`, feature, release or hotfix branches, and never merge a PR yourself.
+- **`/pr-review <number>`** (`.claude/skills/pr-review/`) drafts a review of a PR against `checklist.md` there. When a rule in this file or `CONTRIBUTING.md` changes, update that checklist in the same PR.
 - Each release adds a `## vX.Y.Z — <title>` section to `README.md` describing the behaviour and the files involved, plus a matching web change where there is one.
 - Before larger changes, the originals of the edited files have been copied to `.backup-YYYY-MM-DD-<topic>/`, which is gitignored.
