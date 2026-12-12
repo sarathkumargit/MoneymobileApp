@@ -39,9 +39,12 @@ android {
         }
     }
 
-    // The release safety scan (lintVital) adds minutes to every build. Run `./gradlew lint` by hand when wanted.
+    // The release safety scan (lintVital) adds minutes to every build. CI runs `lintDebug` on every pull request.
     lint {
         checkReleaseBuilds = false
+        // Issues that existed when CI was added (Dec 2026) are recorded here, so CI fails only on NEW ones.
+        // Fix an issue and it drops out; refresh with `./gradlew updateLintBaseline` only to accept issues on purpose.
+        baseline = file("lint-baseline.xml")
     }
 
     buildFeatures {

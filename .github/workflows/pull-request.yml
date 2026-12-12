@@ -1,0 +1,40 @@
+name: Pull request
+
+# Checks the pull request itself. Also runs on "edited", so fixing the title or the base branch re-runs it.
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
+
+concurrency:
+  group: pull-request-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  branch-name:
+    name: Branch name
+    if: github.event.pull_request.user.type != 'Bot'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      # Branch names, author and title go through env, never straight into the script (they are user input).
+      - name: Check branch name and base branch
+        env:
+          BRANCH: ${{ github.head_ref }}
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+          BASE: ${{ github.base_ref }}
+        run: bash .github/scripts/check-branch-name.sh "$BRANCH" "$AUTHOR" "$BASE"
+
+  title:
+    name: PR title
+    if: github.event.pull_request.user.type != 'Bot'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      # Squash and merge turns the title into the commit message on the target branch.
+      - name: 'Check <type>: <short summary>'
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+        run: bash .github/scripts/check-commit-messages.sh --title "$TITLE"
